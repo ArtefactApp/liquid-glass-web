@@ -199,7 +199,7 @@ export function GlassVoiceCard(stage, { src = null, record = true, label = 'Voic
   B.style.color = ink;
   // the ovals: true ellipses with a soft glow, each drawn once and stretched by its transform (nothing redrawn as
   // they move); at rest a bell, the middle tallest
-  const rest = Array.from({ length: count }, (_, i) => 0.42 + 0.58 * Math.pow(Math.sin(Math.PI * ((i + 0.5) / count)), 1.4));
+  const rest = Array.from({ length: count }, (_, i) => 0.36 + 0.64 * Math.pow(Math.sin(Math.PI * ((i + 0.5) / count)), 2.2));
   const OVAL = '<svg viewBox="0 0 24 100" width="100%" height="100%" overflow="visible"><defs><filter id="og" x="-100%" y="-15%" width="300%" height="130%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><ellipse cx="12" cy="50" rx="8.4" ry="46" fill="currentColor" filter="url(#og)"/></svg>';
   const ovals = rest.map(() => { const o = h('span', { class: 'ico gx-oval', 'aria-hidden': 'true' }); o.innerHTML = OVAL; o.style.color = ink; return o; });
   const wave = h('div', { class: 'gx-ovals', 'aria-hidden': 'true' }, ...ovals);

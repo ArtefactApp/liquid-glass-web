@@ -353,6 +353,6 @@ html.ink-on input, html.ink-on input::placeholder { -webkit-text-fill-color: cur
 .gx-art .tick-disc.gx-art-bg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; transform: none; }
 
 /* the voice card's ovals (lib/cards.js): each scales with its band of the sound */
-.gx-ovals { display: flex; align-items: center; justify-content: center; gap: calc(1 * var(--dp)); height: calc(64 * var(--dp)); margin: calc(4 * var(--dp)) auto 0; }
-.gx-oval { display: block; flex: none; width: calc(14 * var(--dp)); height: calc(62 * var(--dp)); transform-origin: center; }
+.gx-ovals { display: flex; align-items: center; justify-content: center; gap: calc(0.5 * var(--dp)); height: calc(52 * var(--dp)); margin: 0 auto; } /* the tallest about 0.55 of the card, as the design */
+.gx-oval { display: block; flex: none; width: calc(10 * var(--dp)); height: calc(50 * var(--dp)); transform-origin: center; }
 .gx-voice .gx-mic { position: absolute; right: calc(10 * var(--dp)); top: calc(10 * var(--dp)); }
