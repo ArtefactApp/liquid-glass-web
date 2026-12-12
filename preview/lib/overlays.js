@@ -41,6 +41,23 @@ function overlayRoot(stage) {
   return stage.overlayRoot;
 }
 
+/**
+ * The group a surface's own glass buttons belong to: they fade with it and grow or slide with it about its centre, so
+ * a closing dialog never leaves its buttons floating. appear() is the surface's { scale, alpha, ty (dp) }.
+ */
+function followOf(stage, surface, appear) {
+  return {
+    get opacity() { return clamp(appear().alpha, 0, 1); },
+    xform(box) {
+      const a = appear(), s = a.scale ?? 1, sb = stage.rect(surface().el);
+      const dx = box.x + box.w / 2 - (sb.x + sb.w / 2), dy = box.y + box.h / 2 - (sb.y + sb.h / 2);
+      return [s, s, (s - 1) * dx, (s - 1) * dy + (a.ty ?? 0) * stage.u];
+    },
+  };
+}
+/** The overlays' blur by default: the glass pop-up menu's (16 dp, at the glass profile), readable but still glass. */
+export const OVERLAY_BLUR_DP = 16;
+
 /** A click-away layer that dims what is under it. */
 function makeScrim(stage, appear, onDismiss) {
   const el = h('div', { class: 'scrim', 'aria-hidden': 'true' });
@@ -50,7 +67,7 @@ function makeScrim(stage, appear, onDismiss) {
 
 // ---- GlassDialog ------------------------------------------------------------------------------------
 export function GlassDialog(stage, o) {
-  const { title, content, confirm, dismiss, onConfirm, onDismiss, destructive = false, icon: iconName, accent = 'Sky', centered = false, dismissible = true, confirmEnabled = true } = o;
+  const { title, content, confirm, dismiss, onConfirm, onDismiss, destructive = false, icon: iconName, accent = 'Sky', centered = false, dismissible = true, confirmEnabled = true, blurDp = OVERLAY_BLUR_DP } = o;
   const tint = destructive ? 'Tomato' : accent;
   const root = overlayRoot(stage);
   let closing = false;
@@ -66,14 +83,16 @@ export function GlassDialog(stage, o) {
   };
   const btns = [];
   const row = h('div', { class: `dialog-buttons${centered ? ' centered' : ''}` });
-  if (dismiss) { const b = GlassPill(stage, { text: dismiss, heightDp: 46, z: 111, label: dismiss, onClick: () => close(onDismiss) }); btns.push(b); row.append(b.el); }
+  const look = () => ({ scale: mix(0.9, 1, appear.value), alpha: clamp(appear.value, 0, 1), ty: 0 });
+  const follow = followOf(stage, () => surf, look);
+  if (dismiss) { const b = GlassPill(stage, { text: dismiss, heightDp: 46, z: 111, group: follow, label: dismiss, onClick: () => close(onDismiss) }); btns.push(b); row.append(b.el); }
   if (confirm) {
-    const b = GlassPill(stage, { text: confirm, heightDp: 46, tint, z: 111, label: confirm, onClick: () => { if (confirmEnabled) close(onConfirm); } });
+    const b = GlassPill(stage, { text: confirm, heightDp: 46, tint, z: 111, group: follow, label: confirm, onClick: () => { if (confirmEnabled) close(onConfirm); } });
     btns.push(b); row.append(b.el);
   }
   const surf = new GlassSurface(stage, {
-    kind: 'frost', z: 110, className: 'dialog', role: 'dialog',
-    appear: () => ({ scale: mix(0.9, 1, appear.value), alpha: clamp(appear.value, 0, 1), ty: 0 }),
+    kind: 'frost', z: 110, className: 'dialog', role: 'dialog', overrides: { blurDp },
+    appear: look,
     children: [
       iconName ? h('div', { class: 'dialog-icon', style: { '--ink-bg': Candy[tint] } }, icon(iconName, 24)) : null,
       title ? h('h2', { class: centered ? 'title centered' : 'headline' }, title) : null,
@@ -97,7 +116,7 @@ export function GlassDialog(stage, o) {
 }
 
 // ---- GlassSheet -------------------------------------------------------------------------------------
-export function GlassSheet(stage, { title, subtitle, content, onDismiss, maxHeightFraction = 0.86 }) {
+export function GlassSheet(stage, { title, subtitle, content, onDismiss, maxHeightFraction = 0.86, blurDp = OVERLAY_BLUR_DP }) {
   const root = overlayRoot(stage);
   let closing = false;
   // a sheet travels its whole height: iOS's sheet curve, about half a second in with the faintest settle, a third out
@@ -114,7 +133,7 @@ export function GlassSheet(stage, { title, subtitle, content, onDismiss, maxHeig
     const wait = stage.addTicker(() => { if (appear.done) { wait(); dispose(); onDismiss?.(); } return !appear.done; });
   };
   const surf = new GlassSurface(stage, {
-    kind: 'sheet', z: 110, className: 'sheet', role: 'dialog',
+    kind: 'sheet', z: 110, className: 'sheet', role: 'dialog', overrides: { blurDp },
     appear: () => {
       const hgt = surf.el.offsetHeight || 1;
       const travel = hgt + 48 * stage.S;            // css px: the sheet's height and 48 dp
@@ -171,18 +190,19 @@ export function GlassSheet(stage, { title, subtitle, content, onDismiss, maxHeig
 }
 
 // ---- GlassToast -------------------------------------------------------------------------------------
-export function GlassToast(stage, { text, action, onAction, duration = 4000 }) {
+export function GlassToast(stage, { text, action, onAction, duration = 4000, blurDp = OVERLAY_BLUR_DP }) {
   const root = overlayRoot(stage);
   const appear = new Appear(stage);
   let btn = null;
   const kids = [h('span', { class: 'toast-text label' }, text)];
+  const look = () => ({ scale: 1, alpha: clamp(appear.value, 0, 1), ty: (1 - appear.value) * 24 });
   if (action) {
-    btn = GlassPill(stage, { text: action, heightDp: 38, paddingDp: 14, tint: 'Sky', z: 121, label: action, onClick: () => { onAction?.(); close(); } });
+    btn = GlassPill(stage, { text: action, heightDp: 38, paddingDp: 14, tint: 'Sky', z: 121, group: followOf(stage, () => surf, look), label: action, onClick: () => { onAction?.(); close(); } });
     kids.push(btn.el);
   }
   const surf = new GlassSurface(stage, {
-    kind: 'toast', z: 120, className: `toast${action ? ' has-action' : ''}`, role: 'status',
-    appear: () => ({ scale: 1, alpha: clamp(appear.value, 0, 1), ty: (1 - appear.value) * 24 }),
+    kind: 'toast', z: 120, className: `toast${action ? ' has-action' : ''}`, role: 'status', overrides: { blurDp },
+    appear: look,
     children: kids,
   });
   root.append(surf.el);

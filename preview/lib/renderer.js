@@ -345,6 +345,8 @@ export class FrameRenderer {
     return { tex: out, region };
   }
 
+  #offFrame(b) { return b.x >= this.W || b.y >= this.H || b.x + b.w <= 0 || b.y + b.h <= 0; }
+
   #bounds(box, xf, reach) {
     const cx = box.x + box.w / 2 + xf[2], cy = box.y + box.h / 2 + xf[3];
     const hw = (box.w / 2) * Math.abs(xf[0]) + reach, hh = (box.h / 2) * Math.abs(xf[1]) + reach;
@@ -406,6 +408,7 @@ export class FrameRenderer {
   glass(s, cache = null) {
     const gl = this.gl;
     const xf = s.xform ?? [1, 1, 0, 0];
+    if (this.#offFrame(this.#bounds(s.box, xf, 3))) return; // scrolled out of the frame: nothing to draw, nothing to grab
     const R = this.#bounds(s.box, xf, reachOf(s));
     const bd = this.#backdrop(R, s.blur || 0, cache);
     this.#state(true);
@@ -446,6 +449,7 @@ export class FrameRenderer {
   /** The drip morph. spec = { quad, circle, rect, rectR, k, refH, refA, depth, disp, ctl, wash, rimA, alpha, blur } */
   liquid(s) {
     const gl = this.gl;
+    if (this.#offFrame(s.quad)) return;
     const R = { x: s.quad.x - s.refA, y: s.quad.y - s.refA, w: s.quad.w + 2 * s.refA, h: s.quad.h + 2 * s.refA };
     const bd = this.#backdrop(R, s.blur || 0);
     this.#state(true);

@@ -287,12 +287,14 @@ class Item {
     c.width = Math.max(1, Math.round(w * d)); c.height = Math.max(1, Math.round(h * d));
     const x = c.getContext('2d');
     x.clearRect(0, 0, c.width, c.height);
-    const iw = el.naturalWidth, ih = el.naturalHeight, s = Math.max(c.width / iw, c.height / ih);
+    const iw = el.naturalWidth, ih = el.naturalHeight, fit = cs.objectFit;
+    const s = fit === 'contain' ? Math.min(c.width / iw, c.height / ih) : Math.max(c.width / iw, c.height / ih);
     const [px, py] = (cs.objectPosition || '50% 50%').split(' ').map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : 0.5));
     const blur = parseFloat(cs.getPropertyValue('--ink-blur')) || 0;
     x.filter = blur > 0 ? `blur(${blur * d}px)` : 'none';
     x.imageSmoothingQuality = 'high';
-    x.drawImage(el, (c.width - iw * s) * px, (c.height - ih * s) * py, iw * s, ih * s);
+    if (fit === 'fill') x.drawImage(el, 0, 0, c.width, c.height);
+    else x.drawImage(el, (c.width - iw * s) * px, (c.height - ih * s) * py, iw * s, ih * s);
     x.filter = 'none';
     const fade = cs.getPropertyValue('--ink-fade').trim().split(/\s+/).map(parseFloat);
     if (fade.length === 2 && fade.every((v) => !Number.isNaN(v))) {

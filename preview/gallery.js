@@ -7,7 +7,8 @@ import { GlassToggle, GlassSlider, GlassRadio, GlassTick, GlassLoader, GlassText
 import { GlassSearch } from './lib/search.js';
 import { GlassTabs, GlassSegmented } from './lib/tabs.js';
 import { GlassTabBar } from './lib/apple.js';
-import { ListCard, NoteCard, RecentCard, StarredCard } from './lib/widgets.js';
+import { ListCard } from './lib/widgets.js';
+import { GlassPlayerCard, GlassPhotoNoteCard, GlassFilesCard, GlassThoughtCard, GlassVoiceCard, GlassPhotoCard, Bento, Stack } from './lib/cards.js';
 import { GlassDialog, GlassSheet, GlassToast, GlassMorphMenu } from './lib/overlays.js';
 import { Spring, springs, MOTION_STYLES } from './src/spring.js';
 
@@ -98,7 +99,7 @@ function controlsPane(stage, g, api) {
   const vol = GlassSlider(stage, { value: 0.6, accent: 'Sky', group: g, label: 'Volume', onChange: (v) => say('volume:' + v.toFixed(2)) });
   const bri = GlassSlider(stage, { value: 0.3, accent: 'Tangerine', group: g, label: 'Brightness', onChange: (v) => say('brightness:' + v.toFixed(2)) });
   const radios = ['One', 'Two', 'Three'].map((n, i) => GlassRadio(stage, { selected: i === 0, label: n, onClick: () => { radios.forEach((r, k) => r.set(k === i)); say('radio:' + n); } }));
-  const ticks = [true, false, true].map((on) => GlassTick(stage, { selected: on }));
+  const ticks = [true, false, true].map((on, i) => GlassTick(stage, { selected: on, label: 'Item ' + (i + 1), onChange: (v) => say('tick:' + i + ':' + v) }));
   const field = GlassTextField(stage, { placeholder: 'Name this note', label: 'Note name' });
   const bad = GlassTextField(stage, { placeholder: 'Password is required', password: true, error: true, label: 'Password' });
   const loader = GlassLoader(stage, { group: g });
@@ -159,19 +160,39 @@ function overlaysPane(stage, g, api) {
   ];
 }
 
-/** The app's home screen widgets (To-Do, Note, Recent, Starred), laid out two by two as on a home screen. */
+/**
+ * Widgets: cards of liquid glass (a plan, a photo note, files, a shopping list, a thought, a voice note, highlights, a
+ * player), laid out as their designs compose them, then the app's own desk cards, in pairs that share a height.
+ */
 function widgetsPane(stage, g, api) {
-  const todo = ListCard(stage, {
-    title: 'Shopping List', group: g, onToggle: (it) => say('todo:' + it.text + ':' + it.done),
-    items: [{ text: 'Vegetables', done: true }, { text: 'Fruits', done: false }, { text: 'Grocery', done: false }, { text: 'Milk and eggs', done: false }, { text: 'Bread', done: false }],
+  const PHOTO = 'assets/aurora.jpg', ART = 'assets/sky_thoughts.png';
+  const plan = ListCard(stage, {
+    glass: true, title: 'NEW PLAN', group: g, maxItems: 3, onToggle: (it) => say('plan:' + it.text + ':' + it.done),
+    items: [{ text: 'Buy food', done: true }, { text: 'Gym', done: false }, { text: 'Invest', done: false }],
   });
-  const note = NoteCard(stage, { title: 'Thought of the day', body: 'Small steps every day add up to big changes.', date: '7 Nov 2026' });
-  const recent = RecentCard(stage, { when: 'Today, 9:41', docs: 6, group: g, onAll: () => say('recent:all') });
-  const starred = StarredCard(stage, { when: 'Yesterday', docs: 3, group: g, onAll: () => say('starred:all') });
-  api.widgets = { todo, note, recent, starred };
+  const note = GlassPhotoNoteCard(stage, { src: PHOTO, title: 'Image Notes', caption: '2h ago', group: g, heightDp: 176 });
+  const files = GlassFilesCard(stage, { group: g, heightDp: 118, onOpen: () => say('files') });
+  const shop = ListCard(stage, {
+    glass: true, title: 'Shopping List', group: g, maxItems: 3, onToggle: (it) => say('shop:' + it.text + ':' + it.done),
+    colors: { title: '#000', ink: '#000', doneInk: '#fff', ring: '#000', disc: '#fff', check: '#000', wash: [1, 1, 1, 0.34], doneWash: [0.06, 0.04, 0.03, 0.58] },
+    items: [{ text: 'Vegetables', done: true }, { text: 'Fruits', done: false }, { text: 'Grocery', done: false }],
+  });
+  const thought = GlassThoughtCard(stage, { date: '1 Jun 2026', group: g });
+  const voice = GlassVoiceCard(stage, { group: g, onPlay: (v) => say('voice:' + v) });
+  const highlights = GlassPhotoCard(stage, {
+    src: PHOTO, position: '70% 40%', title: 'Highlights', subtitle: '25 May 2026', group: g, heightDp: 150,
+    chips: [{ text: '+5', label: 'Five more photos', onClick: () => say('photos:more') }, { text: 'Photos', icon: 'photo-library', onClick: () => say('photos') }],
+  });
+  const player = GlassPlayerCard(stage, { art: ART, title: 'Old Scratch Blues', artist: 'Jack White', group: g, onPlay: (v) => say('player:' + v) });
+
+  api.widgets = { plan, note, files, shop, thought, voice, highlights, player };
+  plan.el.classList.add('span2');
   return [
     h('h1', { class: 'title' }, 'Widgets'),
-    grp('Home screen widgets', h('div', { class: 'wg-desk' }, h('div', { class: 'wg-col' }, todo.el, note.el), h('div', { class: 'wg-col' }, recent.el, starred.el))),
+    grp('Cards of liquid glass',
+      Bento(plan, note, files),
+      Bento(Stack(shop, voice), Stack(thought, highlights)), // each column's last card fills it: both end level
+      player.el),
   ];
 }
 

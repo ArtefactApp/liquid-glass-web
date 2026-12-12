@@ -5,7 +5,6 @@ The Android app's liquid glass, drawn with WebGL from the same maths, so a web p
 - **`gallery.html`** is every glass component in one place: buttons, surfaces, controls, overlays, the drip menu,
   and the app's home screen widgets. Switch panes with the iOS 26 style tab bar (its search button opens a search
   field). Text and icons are drawn into the glass scene too, so glass over them bends them.
-- **`v2.html`** rebuilds four reference designs as live components (needs pictures kept out of this repo).
 - **`crystal-menu.html`** is the first, single-component preview (the drip menu on a PDF page).
 
 ## Run it
@@ -68,25 +67,27 @@ contrast it would have against what is behind it (the photo's relative luminance
 own wash). Controls in one row decide together, it only flips when the other ink is clearly better (15% hysteresis),
 and it crossfades. Candy buttons, tinted labels and frosted dialogs keep their designed ink.
 
-## V2: four reference designs, rebuilt to the pixel
+## Cards of liquid glass (`lib/cards.js`, `lib/widgets.js`)
 
-`v2.html` (the V2 tab in the gallery's dock) rebuilds four reference shots: a music player, a plan, a shopping list
-and a split screen. `?native=1` renders a screen at its reference size; `tools/v2/README.md` describes the pipeline.
-Scored against the references (mean error out of 255, share of pixels within 4 levels, PSNR):
+The Widgets pane shows cards built from the same glass as the tab bar, chips and circles, so the glass profile
+(Default, Frosted, Crystal, Lite) changes them all alike. Every colour, size and picture is an option.
 
-| Screen | Mean error | Within 4 levels | PSNR |
-|---|---|---|---|
-| Player (tt3) | 0.19 | 98.0% | 43.3 dB |
-| Plan (tt4) | 0.14 | 98.6% | 47.7 dB |
-| Shopping (tt5) | 0.35 | 96.9% | 40.4 dB |
-| Split (tt6) | 0.11 | 98.7% | 48.1 dB |
+| Component | What it is |
+|---|---|
+| `ListCard({ glass: true, colors })` | a checklist: dot-type title, glass pills that tick (a plan, a shopping list) |
+| `GlassPhotoNoteCard({ src, fade })` | a photo note: the picture fades into the glass (`fade: [from, to]`), nothing behind it |
+| `GlassPhotoCard({ src, chips })` | a photo filling the card, its title, glass chips over it |
+| `GlassFilesCard`, `GlassThoughtCard`, `GlassVoiceCard` | files with a glass button; a thought, softer line by line; a voice note that plays |
+| `GlassPlayerCard({ art, title, artist, total })` | a music player: art (a picture, a gif, svg markup or any element), a scrubber you drag, replay, previous, play/pause, next, share |
+| `ListCard`, `NoteCard`, `ThoughtCard`, `VoiceCard`, `RecentCard`, `StarredCard`, `CollectionCard` | the app's own desk cards, in its tones (`lib/widgets.js`) |
+| `Bento(...cards)`, `Stack(...cards)` | layouts that keep cards level: two columns sharing row heights; a column whose last card fills it |
 
-How: the backgrounds and the cards' 3D glass shells are the references' own pixels (there is no clean copy of what
-lies behind each card); labels and glyphs are exact masks solved from the references (the player's font is Apple's
-SF Pro, which cannot be shipped); everything is laid out, live and interactive on the engine: ticks, the scrubber, play
-and pause, the screen switcher. The live text underneath is real (Inter, Urbanist, Outfit, Doto) for screen readers.
-None of it may be published: the shots, the portraits and the album cover are other people's work, and they sit in
-the git-ignored `assets/local/`.
+Each card is one component: `GlassPhotoCard(stage, { src, title, subtitle, chips })` returns the whole card, glass,
+picture, words and chips together; nothing has to be assembled by hand. Overlays take `blurDp` (16 by default, the
+pop-up menu's); the tab bar and segmented control take `pill` (the resting grey), `lens` (the held lens's glass) and
+`smooth` (false for a bouncy lens).
+
+Pictures in the demo are public domain (the aurora) or the app's own.
 
 ## The wall behind the glass
 

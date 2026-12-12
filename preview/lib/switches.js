@@ -136,32 +136,64 @@ export function GlassSlider(stage, { value = 0, range = [0, 1], onChange, accent
 }
 
 /** A round choice: a ring that springs into a candy disc with a white dot (Pages.kt GlassRadio). */
-export function GlassRadio(stage, { selected = false, onClick, accent = 'Sky', label = 'Option' }) {
-  const on = new Spring(selected ? 1 : 0, 0.001);
-  const el = h('button', { class: 'radio', type: 'button', role: 'radio', 'aria-checked': String(selected), 'aria-label': label, style: { '--accent': Candy[accent] ?? accent } },
-    h('span', { class: 'radio-ring' }), h('span', { class: 'radio-disc' }, h('span', { class: 'radio-dot' })));
-  const apply = () => { el.style.setProperty('--on', String(Math.max(0, on.value))); el.style.setProperty('--ring', String(1 - clamp(on.value, 0, 1))); };
+/** The ring the radio and the tick share: 24 dp, a 1.6 dp line in the ink (it adapts), drawn in the scene. */
+function tickRing() {
+  const ring = h('span', { class: 'ico tick-ring' });
+  ring.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="11.2"/></svg>';
+  return ring;
+}
+/** A press that springs the whole control down under the finger and back. */
+function springPress(stage, el) {
+  const s = new Spring(1, 0.0005);
+  stage.addTicker((dt) => { const m = s.step(dt); el.style.transform = s.value === 1 ? '' : `scale(${s.value.toFixed(4)})`; return m; });
+  el.addEventListener('pointerdown', () => { s.animateTo(0.85, { damping: 1, stiffness: 1600, threshold: 0.0005 }); stage.wake(); });
+  const up = () => { s.animateTo(1, { damping: motion.damping(0.55), stiffness: motion.stiffness(520), threshold: 0.0005 }); stage.wake(); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up); el.addEventListener('pointercancel', up);
+}
+/** The disc's spring (Fluid.quick) driving its scale and the ring's fade. */
+function discSpring(stage, on0, disc, ring) {
+  const on = new Spring(on0 ? 1 : 0, 0.001);
+  let last = '';
+  const apply = () => {
+    const v = Math.max(0, on.value).toFixed(4);
+    if (v === last) return;
+    last = v;
+    disc.style.transform = `scale(${v})`;
+    ring.style.opacity = (1 - clamp(on.value, 0, 1)).toFixed(4); // the ink layer reads opacity every frame
+  };
   stage.addTicker((dt) => { const m = on.step(dt); apply(); return m; });
   apply();
-  const fx = (el2) => { /* flat press: shrink to 0.85 under the finger */ };
-  el.addEventListener('pointerdown', () => { el.style.transform = 'scale(.85)'; });
-  const up = () => { el.style.transform = ''; };
-  el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up); el.addEventListener('pointercancel', up);
-  el.addEventListener('click', () => onClick?.());
-  return {
-    el,
-    set(v) { el.setAttribute('aria-checked', String(v)); on.animateTo(v ? 1 : 0, springs.morphOpen()); stage.wake(); },
-  };
+  return (v) => { on.animateTo(v ? 1 : 0, { damping: motion.damping(0.8), stiffness: motion.stiffness(380), threshold: 0.001 }); stage.wake(); };
 }
 
-/** A round tick for picking things: a faint ring springing into a mint disc with a check (Pages.kt GlassTick). */
-export function GlassTick(stage, { selected = false, accent = 'Mint' }) {
-  const on = new Spring(selected ? 1 : 0, 0.001);
-  const el = h('span', { class: 'tick', style: { '--accent': Candy[accent] ?? accent } }, h('span', { class: 'tick-ring' }), h('span', { class: 'tick-disc' }, icon('check', 14)));
-  const apply = () => el.style.setProperty('--on', String(Math.max(0, on.value)));
-  stage.addTicker((dt) => { const m = on.step(dt); apply(); return m; });
-  apply();
-  return { el, set(v) { on.animateTo(v ? 1 : 0, springs.morphOpen()); stage.wake(); } };
+/** GlassRadio: the tick's ring, filling with a disc in the accent with a white dot. onClick picks it (set() shows it). */
+export function GlassRadio(stage, { selected = false, onClick, accent = 'Sky', label = 'Option' }) {
+  const ring = tickRing();
+  const disc = h('span', { class: 'tick-disc radio-disc' }, h('span', { class: 'tick-disc radio-dot' }));
+  disc.style.setProperty('--ink-bg', Candy[accent] ?? accent);
+  const el = h('button', { class: 'radio', type: 'button', role: 'radio', 'aria-checked': String(selected), 'aria-label': label }, h('span', { class: 'tick-box' }, ring, disc));
+  const show = discSpring(stage, selected, disc, ring);
+  springPress(stage, el);
+  el.addEventListener('click', () => onClick?.());
+  return { el, set(v) { el.setAttribute('aria-checked', String(v)); show(v); } };
+}
+
+/**
+ * GlassTick: the shopping list's tick (CheckPill): a ring in the ink that fades as a white disc grows in with a check.
+ * A tap toggles it (onChange(on)); disc and check colours can be changed.
+ */
+export function GlassTick(stage, { selected = false, onChange, disc: discColor = '#fff', check = '#172033', label = 'Tick' } = {}) {
+  let on = selected;
+  const ring = tickRing();
+  const mark = icon('check', 14);
+  mark.style.color = check;
+  const disc = h('span', { class: 'tick-disc tick-fill' }, mark);
+  disc.style.setProperty('--ink-bg', discColor);
+  const el = h('button', { class: 'tick', type: 'button', role: 'checkbox', 'aria-checked': String(on), 'aria-label': label }, h('span', { class: 'tick-box' }, ring, disc));
+  const show = discSpring(stage, on, disc, ring);
+  springPress(stage, el);
+  el.addEventListener('click', () => { on = !on; el.setAttribute('aria-checked', String(on)); show(on); onChange?.(on); });
+  return { el, get on() { return on; }, set(v) { on = !!v; el.setAttribute('aria-checked', String(on)); show(on); } };
 }
 
 // ---- the loader --------------------------------------------------------------------------------------

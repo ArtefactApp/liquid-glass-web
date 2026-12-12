@@ -61,7 +61,7 @@ export class GlassControl {
       onClick: (e) => o.onClick?.(e, this),
     });
     // a candy or filled button sets its own ink (white on candy, dark on a filled chip): only clear glass adapts
-    this.layer = { z: o.z ?? 10, visible: () => this.visible(), draw: (r) => this.draw(r), inkAdaptive: !o.tint && !o.fill };
+    this.layer = { z: o.z ?? 10, visible: () => this.visible(), draw: (r) => this.draw(r), inkAdaptive: !o.tint && !o.fill, inkAlpha: () => this.alpha() };
     this.removeLayer = stage.addLayer(this.layer);
     this.el.__inkOwner = this.layer; // its label and glyph are drawn right after its glass
     this.removeTicker = stage.addTicker(() => { this.syncDom(); return false; });
@@ -84,10 +84,13 @@ export class GlassControl {
     const st = this.stage;
     const box = st.rect(this.el);
     if (box.w < 2 || box.h < 2) return;
+    // a group may carry a transform (a dialog's grow and fade): the button moves with what it sits on
+    let xform = this.press.transform();
+    if (this.group?.xform) { const g = this.group.xform(box); xform = [xform[0] * g[0], xform[1] * g[1], xform[2] + g[2], xform[3] + g[3]]; }
     r.glass(controlSpec(st, {
       box,
       radius: Math.min(box.w, box.h) / 2,
-      xform: this.press.transform(),
+      xform,
       blurDp: this.o.blurDp ?? 2,
       tint: this.tintRgba,
       candyBase: this.o.candyBase ?? this.o.shape !== 'circle',

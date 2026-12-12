@@ -5,6 +5,7 @@
 // Sizes are the app's dp, type its ClearType styles, colours its LightTones / DarkTones. Glyphs are stand-ins.
 import { h, icon } from './dom.js';
 import { GlassChip } from './controls.js';
+import { GlassSurface } from './surfaces.js';
 import { Spring, motion } from '../src/spring.js';
 import { Candy, clamp } from './theme.js';
 import { MATERIAL } from './material.js';
@@ -136,42 +137,64 @@ function mat(name, sizeDp) {
   return w;
 }
 
-// ---- ListCard: the To-Do widget ------------------------------------------------------------------------
+// ---- ListCard: the To-Do widget, and the glass checklists ------------------------------------------------
+
+/** rgba array or css string to css */
+const cssOf = (c) => (typeof c === 'string' ? c : css(c));
 
 /**
- * ListCard: sage paper, its title in dot type (centred, word-fit, three lines), then up to four CheckPills, 8 dp
- * apart, and "+N more". items: [{ text, done }]; a tap on a pill ticks it (onToggle(item, i)).
+ * ListCard: its title in dot type (centred, word-fit, three lines), then up to `maxItems` CheckPills, 8 dp apart, and
+ * "+N more". items: [{ text, done }]; a tap on a pill ticks it (onToggle(item, i)).
+ * By default it is the desk's sage card. glass: true makes it a card of liquid glass (the tab bar's, the chips') and
+ * `colors` sets the title, the pills and the tick: { title, ink, doneInk, ring, disc, check, wash, doneWash }
+ * (colours as css or rgba arrays; wash / doneWash are the pills' tint, untouched and ticked).
  */
-export function ListCard(stage, { title = 'Untitled list', items = [], onToggle, maxItems = 4, group = null, z = 10 } = {}) {
-  const el = h('div', { class: 'wg wg-list', role: 'group', 'aria-label': title });
-  paintLayer(stage, el, (x, w, hh, u, dark) => cardPaint(x, 0, 0, w, hh, u, tone(stage, 'Sage'), [0.15, 0], dark));
+export function ListCard(stage, { title = 'Untitled list', items = [], onToggle, maxItems = 4, glass = false, radiusDp = 30, colors = null, group = null, z = 10 } = {}) {
+  let el, box, surf = null;
+  if (glass) {
+    surf = new GlassSurface(stage, { kind: 'card', z: z - 1, group, className: 'wg wg-list wg-glass', overrides: { radiusDp } });
+    el = surf.el; box = surf.body;
+    el.setAttribute('role', 'group'); el.setAttribute('aria-label', title);
+  } else {
+    el = box = h('div', { class: 'wg wg-list', role: 'group', 'aria-label': title });
+    paintLayer(stage, el, (x, w, hh, u, dark) => cardPaint(x, 0, 0, w, hh, u, tone(stage, 'Sage'), [0.15, 0], dark));
+  }
   const t = h('p', { class: 'wg-dot' }, title);
   const pills = h('div', { class: 'wg-pills' });
-  el.append(t, pills);
+  box.append(t, pills);
   const shown = items.filter((it) => it.text.trim()).slice(0, maxItems);
   const more = items.filter((it) => it.text.trim()).length - shown.length;
-  const rows = shown.map((it, i) => CheckPill(stage, { item: it, toneName: 'Sage', group, z, onToggle: () => onToggle?.(it, i) }));
+  const pal = () => {
+    if (!glass) { const tn = tone(stage, 'Sage'); return { title: css(tn.ink, 0.92), soft: css(tn.ink, 0.6), ...(colors ?? {}) }; }
+    return { title: 'var(--ink)', soft: 'var(--ink-soft)', ...GLASS_LIST, ...(colors ?? {}) };
+  };
+  const rows = shown.map((it, i) => CheckPill(stage, { item: it, toneName: 'Sage', colors: glass ? () => ({ ...GLASS_LIST, ...(colors ?? {}) }) : colors ? () => colors : null, group, z, onToggle: () => onToggle?.(it, i) }));
   pills.append(...rows.map((r) => r.el));
-  if (more > 0) el.append(h('p', { class: 'wg-more' }, `+${more} more`));
-  if (!shown.length) el.append(h('p', { class: 'wg-empty' }, 'Nothing on this list yet'));
+  if (more > 0) box.append(h('p', { class: 'wg-more' }, `+${more} more`));
+  if (!shown.length) box.append(h('p', { class: 'wg-empty' }, 'Nothing on this list yet'));
   const style = () => {
-    const tn = tone(stage, 'Sage');
-    t.style.color = css(tn.ink, 0.92);
-    for (const p of el.querySelectorAll('.wg-more, .wg-empty')) p.style.color = css(tn.ink, 0.6);
+    const c = pal();
+    t.style.color = cssOf(c.title);
+    for (const p of box.querySelectorAll('.wg-more, .wg-empty')) p.style.color = cssOf(c.soft);
     // the title: Doto at 30/32 sp, shrunk only when its longest word would not fit (12 + 2 dp in from each side)
     wordFit(t, t.textContent, '"Doto Desk"', 800, 30, 32, el.clientWidth - 28 * stage.S, stage);
   };
   style();
   requestAnimationFrame(style);
+  document.fonts?.ready.then(style); // the dot face may arrive after the first fit: fit again in it
+  new ResizeObserver(style).observe(el);
   stage.on((k) => { if (k === 'theme' || k === 'layout') { style(); rows.forEach((r) => r.restyle()); } });
-  return { el, pills: rows };
+  return { el, surface: surf, pills: rows };
 }
+/** A glass list's colours by default: the plan design's (white words, a lilac tick, pills darker when ticked). */
+const GLASS_LIST = { title: '#fff', ink: '#fff', doneInk: '#fff', ring: '#fff', disc: '#E4C9FA', check: '#2B2233', wash: [1, 1, 1, 0.16], doneWash: [0, 0, 0, 0.19] };
 
 /**
  * CheckPill: a GlassChip 40 dp tall (the very glass of the circles and chips) with a 24 dp round tick and the item in
  * Body at 14.5 sp; ticked, a wash of the tone's ink at 0.58 (black 0.34 dark), white ink, and the tick fills white.
+ * colors() may set any of { ink, doneInk, ring, disc, check, wash, doneWash }.
  */
-export function CheckPill(stage, { item, toneName = 'Sage', onToggle, group = null, z = 10 }) {
+export function CheckPill(stage, { item, toneName = 'Sage', colors = null, onToggle, group = null, z = 10 }) {
   const t = new Spring(item.done ? 1 : 0, 0.002);
   const ring = h('span', { class: 'ico wg-ring' });
   ring.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="11.2"/></svg>';
@@ -179,10 +202,18 @@ export function CheckPill(stage, { item, toneName = 'Sage', onToggle, group = nu
   const disc = h('span', { class: 'tick-disc wg-disc' }, check);
   const tick = h('span', { class: 'wg-tick' }, ring, disc);
   const label = h('span', { class: 'wg-pill-text' }, item.text);
-  const wash = () => (stage.t.dark ? [0, 0, 0, 0.34] : [...tone(stage, toneName).ink.slice(0, 3), 0.58]);
+  const pal = () => {
+    const tn = tone(stage, toneName), dark = stage.t.dark;
+    return {
+      ink: tn.ink, doneInk: [1, 1, 1, 1], disc: '#fff', check: dark ? tn.bottom : tn.ink,
+      wash: [0, 0, 0, 0], doneWash: dark ? [0, 0, 0, 0.34] : [...tn.ink.slice(0, 3), 0.58], ...(colors ? colors() : {}),
+    };
+  };
+  const rgbaOf = (c) => (Array.isArray(c) ? c : [0, 0, 0, 0]);
   const chip = GlassChip(stage, {
     content: [tick, label], heightDp: 40, group, z, label: item.text,
-    fill: () => { const w = wash(); return [w[0], w[1], w[2], w[3] * clamp(t.value, 0, 1)]; },
+    // the pill's tint goes from the untouched one to the ticked one with the tick
+    fill: () => { const c = pal(), a = rgbaOf(c.wash), b = rgbaOf(c.doneWash), k = clamp(t.value, 0, 1); return a.map((v, i) => v + (b[i] - v) * k); },
     onClick: () => {
       item.done = !item.done;
       t.animateTo(item.done ? 1 : 0, { damping: motion.damping(0.8), stiffness: motion.stiffness(380), threshold: 0.002 }); // Fluid.quick
@@ -194,19 +225,20 @@ export function CheckPill(stage, { item, toneName = 'Sage', onToggle, group = nu
   chip.el.style.paddingLeft = dp(8); chip.el.style.paddingRight = dp(12); // contentPadding(start = 8, end = 12)
   chip.el.setAttribute('role', 'checkbox');
   function restyle() {
-    const tn = tone(stage, toneName), ink = item.done ? [1, 1, 1, 1] : tn.ink;
-    label.style.color = css(ink);
-    ring.style.color = css(ink, 0.75);
+    const c = pal(), ink = item.done ? c.doneInk : c.ink;
+    label.style.color = cssOf(ink);
+    ring.style.color = c.ring ? cssOf(c.ring) : (Array.isArray(ink) ? css(ink, 0.75) : ink);
+    disc.style.setProperty('--ink-bg', cssOf(c.disc));
     chip.el.setAttribute('aria-checked', String(item.done));
-    check.style.color = css(stage.t.dark ? tn.bottom : tn.ink);
+    check.style.color = cssOf(c.check);
     stage.ink?.touch?.();
   }
   restyle();
   // the tick grows in, the ring fades out (Fluid.quick), the wash follows the same value
   let last = '';
   stage.addTicker((dt) => {
-    const m = t.step(dt), v = clamp(t.value, 0, 1.2), tn = tone(stage, toneName), ink = item.done ? [1, 1, 1, 1] : tn.ink;
-    const k = `${v.toFixed(3)}|${item.done}|${stage.t.dark}`;
+    const m = t.step(dt), v = clamp(t.value, 0, 1.2);
+    const k = v.toFixed(3);
     if (k !== last) {
       last = k;
       disc.style.transform = `scale(${v.toFixed(4)})`;
@@ -302,3 +334,113 @@ export function RecentCard(stage, { title = 'Recent', when = 'Today', toneName =
 
 /** The Starred widget: a RecentCard in lavender, titled Starred, with the star on its corner. */
 export const StarredCard = (stage, o = {}) => RecentCard(stage, { title: 'Starred', toneName: 'Lavender', starred: true, ...o });
+
+// ---- ThoughtCard, VoiceCard, CollectionCard: the rest of the desk --------------------------------------------
+
+/** ThoughtCard: paper, "Thought of the day" big in the note's blue, the day's quote in italics, the date. */
+export function ThoughtCard(stage, { title = 'Thought of the day', quote = 'Curiosity is a kind of courage.', date = '' } = {}) {
+  const el = h('div', { class: 'wg wg-note wg-thought', role: 'group', 'aria-label': title });
+  paintLayer(stage, el, (x, w, hh, u, dark) => cardPaint(x, 0, 0, w, hh, u, tone(stage, 'Paper'), [0.1, 0], dark));
+  const t = h('p', { class: 'wg-card-title' }, title);
+  const q = h('p', { class: 'wg-quote' }, `“${quote}”`);
+  const d = h('p', { class: 'wg-date' }, date);
+  el.append(t, q, d);
+  const style = () => {
+    const tn = tone(stage, 'Paper');
+    t.style.color = css(tn.accent); q.style.color = css(tn.ink, 0.8); d.style.color = css(tn.ink, 0.55);
+    wordFit(t, title, 'Outfit', 800, 27, 29, el.clientWidth - 36 * stage.S, stage);
+    t.style.letterSpacing = dp(-0.6);
+  };
+  style();
+  requestAnimationFrame(style);
+  stage.on((k) => { if (k === 'theme' || k === 'layout') style(); });
+  return { el };
+}
+
+/** voiceBars (Cards.kt): fifteen bars in a bell, with a voice's little unevenness. */
+export const voiceBars = (count = 15) => {
+  const texture = [0.94, 1, 0.9, 1, 0.96, 1, 0.92];
+  return Array.from({ length: count }, (_, i) => (0.26 + 0.74 * Math.sqrt(Math.sin(Math.PI * ((i + 0.5) / count)))) * texture[i % texture.length]);
+};
+/** Mirrored rounded bars (Waveform), gaps a quarter of a bar, as an SVG in a w x h box; `glow` adds the blurred copy. */
+export function waveSvg(bars, w, hh, glow = 0) {
+  const gap = (w / bars.length) * 0.26, bw = Math.max(1.5, (w - gap * (bars.length - 1)) / bars.length);
+  const rects = bars.map((v, i) => { const bh = Math.max(bw, hh * v); return `<rect x="${(i * (bw + gap)).toFixed(2)}" y="${((hh - bh) / 2).toFixed(2)}" width="${bw.toFixed(2)}" height="${bh.toFixed(2)}" rx="${(bw / 2).toFixed(2)}"/>`; }).join('');
+  const f = glow ? `<defs><filter id="g" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="${glow}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` : '';
+  return `<svg viewBox="0 0 ${w} ${hh}" width="100%" height="100%" overflow="visible" aria-hidden="true">${f}<g fill="currentColor"${glow ? ' filter="url(#g)"' : ''}>${rects}</g></svg>`;
+}
+/** The play mark: a rounded triangle, or two bars while playing. */
+export const playSvg = (playing) => (playing
+  ? '<svg viewBox="0 0 10 10" width="100%" height="100%"><rect x="1" y="0" width="3" height="10" rx="1.5" fill="currentColor"/><rect x="6" y="0" width="3" height="10" rx="1.5" fill="currentColor"/></svg>'
+  : '<svg viewBox="0 0 10 10" width="100%" height="100%"><path d="M1.2 .5 L9.5 5 L1.2 9.5 Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>');
+
+/**
+ * VoiceCard: 92 dp of periwinkle (a vivid violet at night), the play mark, the title and duration, and fifteen bars in
+ * a bell under half the card wide, with a soft glow. A tap plays (the bars breathe) and pauses.
+ */
+export function VoiceCard(stage, { title = 'Voice note', duration = '0:12', onPlay } = {}) {
+  const el = h('button', { class: 'wg wg-voice', type: 'button', 'aria-label': `Play ${title}` });
+  paintLayer(stage, el, (x, w, hh, u, dark) => {
+    const r = 30 * u;
+    x.save(); roundRect(x, 0, 0, w, hh, r); x.clip();
+    const g = x.createLinearGradient(0, 0, w, hh * 0.6);
+    g.addColorStop(0, dark ? '#6258E6' : '#A3AAF0'); g.addColorStop(1, dark ? '#8B74F2' : '#C2C5F7');
+    x.fillStyle = g; x.fillRect(0, 0, w, hh);
+    const cx = w * 0.5, cy = hh * 0.62, reach = Math.min(w, hh) * 0.9;
+    const rg = x.createRadialGradient(cx, cy, 0, cx, cy, reach);
+    rg.addColorStop(0, `rgba(255,255,255,${dark ? 0.08 : 0.22})`); rg.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = rg; x.fillRect(0, 0, w, hh);
+    x.restore();
+    const b = x.createLinearGradient(0, 0, 0, hh);
+    b.addColorStop(0, `rgba(255,255,255,${dark ? 0.18 : 0.55})`); b.addColorStop(1, 'rgba(255,255,255,0.06)');
+    x.strokeStyle = b; x.lineWidth = u; roundRect(x, u / 2, u / 2, w - u, hh - u, r - u / 2); x.stroke();
+  });
+  const mark = h('span', { class: 'ico wg-play' }); mark.innerHTML = playSvg(false);
+  const head = h('span', { class: 'wg-voice-head' }, mark, h('span', { class: 'wg-voice-title' }, title), h('span', { class: 'wg-voice-time' }, duration));
+  const bars = voiceBars();
+  const wave = h('span', { class: 'ico wg-wave' }); wave.innerHTML = waveSvg(bars, 120, 46, 4.5);
+  el.append(head, wave);
+  let playing = false, ph = 0;
+  el.addEventListener('click', () => {
+    playing = !playing;
+    mark.innerHTML = playSvg(playing);
+    el.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} ${title}`);
+    if (!playing) wave.style.transform = '';
+    onPlay?.(playing); stage.wake();
+  });
+  stage.addTicker((dt) => { if (!playing) return false; ph += dt; wave.style.transform = `scaleY(${(0.86 + 0.14 * Math.abs(Math.sin(ph * 5))).toFixed(3)})`; return true; });
+  return { el, get playing() { return playing; } };
+}
+
+/** Papers (Cards.kt): two 46 x 56 sheets with five grey lines, turned -10 and 7 degrees, in an 84 x 64 box. */
+function papers(x, u) {
+  const one = (cx, cy, rot) => {
+    x.save(); x.translate(cx, cy); x.rotate((rot * Math.PI) / 180);
+    const w = 46 * u, hh = 56 * u;
+    x.shadowColor = 'rgba(0,0,0,0.18)'; x.shadowBlur = 6 * u; x.shadowOffsetY = 2 * u;
+    roundRect(x, -w / 2, -hh / 2, w, hh, 8 * u); x.fillStyle = '#fff'; x.fill();
+    x.shadowColor = 'transparent';
+    for (let k = 0; k < 5; k++) { const lw = (w - 16 * u) * (k === 4 ? 0.6 : 1); roundRect(x, -w / 2 + 8 * u, -hh / 2 + 9 * u + k * 6.5 * u, lw, 2.5 * u, 1.25 * u); x.fillStyle = 'rgba(23,20,31,0.16)'; x.fill(); }
+    x.restore();
+  };
+  one(23 * u, 32 * u, -10);
+  one(61 * u, 36 * u, 7);
+}
+
+/** CollectionCard: a collection's word ("Files", "Pdf") big in DM Serif, two papers fanned in the corner. 150 dp tall. */
+export function CollectionCard(stage, { word = 'Files', toneName = 'Butter', count = null, heightDp = 150, onOpen } = {}) {
+  const el = h('button', { class: 'wg wg-collection', type: 'button', 'aria-label': word });
+  el.style.minHeight = dp(heightDp);
+  paintLayer(stage, el, (x, w, hh, u, dark) => {
+    cardPaint(x, 0, 0, w, hh, u, tone(stage, toneName), [0.2, 1], dark);
+    x.save(); x.translate(w - 14 * u - 84 * u, 14 * u); papers(x, u); x.restore();
+  });
+  const wEl = h('span', { class: 'wg-serif' }, word);
+  el.append(wEl);
+  if (count) el.append(h('span', { class: 'wg-count' }, String(count)));
+  const style = () => { const tn = tone(stage, toneName); wEl.style.color = css(tn.accent); el.querySelector('.wg-count')?.style.setProperty('color', css(tn.ink, 0.6)); };
+  style();
+  stage.on((k) => { if (k === 'theme') style(); });
+  el.addEventListener('click', () => onOpen?.());
+  return { el };
+}

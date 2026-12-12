@@ -13,6 +13,7 @@ export class DampedDrag {
     this.o = o;
     this.range = o.range ?? [0, 1];
     this.pressedScale = o.pressedScale ?? 1.5;
+    this.smooth = !!o.smooth; // a swell that eases in and out, without the jelly's bounce
     const thr = o.threshold ?? 0.001;
     this.valueS = new Spring(o.value ?? 0, thr);
     this.pressS = new Spring(0, 0.001);
@@ -55,14 +56,14 @@ export class DampedDrag {
 
   press() {
     this.pressS.animateTo(1, { damping: 1, stiffness: 1000, threshold: 0.001 });
-    this.sx.animateTo(this.pressedScale, { damping: motion.damping(0.6), stiffness: motion.stiffness(250), threshold: 0.001 });
-    this.sy.animateTo(this.pressedScale, { damping: motion.damping(0.7), stiffness: motion.stiffness(250), threshold: 0.001 });
+    this.sx.animateTo(this.pressedScale, { damping: this.smooth ? 1 : motion.damping(0.6), stiffness: motion.stiffness(250), threshold: 0.001 });
+    this.sy.animateTo(this.pressedScale, { damping: this.smooth ? 1 : motion.damping(0.7), stiffness: motion.stiffness(250), threshold: 0.001 });
     this.stage.wake();
   }
   release() {
     this.pressS.animateTo(0, { damping: 1, stiffness: 1000, threshold: 0.001 });
-    this.sx.animateTo(1, { damping: motion.damping(0.6), stiffness: motion.stiffness(250), threshold: 0.001 });
-    this.sy.animateTo(1, { damping: motion.damping(0.7), stiffness: motion.stiffness(250), threshold: 0.001 });
+    this.sx.animateTo(1, { damping: this.smooth ? 1 : motion.damping(0.6), stiffness: motion.stiffness(250), threshold: 0.001 });
+    this.sy.animateTo(1, { damping: this.smooth ? 1 : motion.damping(0.7), stiffness: motion.stiffness(250), threshold: 0.001 });
     this.stage.wake();
   }
   updateValue(v) {

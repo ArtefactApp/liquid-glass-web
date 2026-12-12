@@ -16,6 +16,16 @@ import { PressController } from './press.js';
 import { clamp, mix, glassTint } from './theme.js';
 import { motion, springs, Spring } from '../src/spring.js';
 
+/**
+ * The held lens, at the glass profile: blur, the band it bends and how far (dp), depth and prism (shares of the
+ * profile's), a tint over it, its rim light and bevel. Any of these can be passed as `lens`.
+ */
+export const LENS = { blurDp: 1, refHDp: 10, refADp: 14, depth: 0.5, prism: 1, tint: [1, 1, 1, 0.05], rim: 1.3, bevel: 0.15 };
+/** The resting pill: a grey a little darker than the glass, as Apple's (its 0.11 was measured over its frosted bar;
+ * over this clear glass the same contrast takes 0.22). `pill` may be an rgba array, or { light, dark }. */
+export const PILL = { light: [0, 0, 0, 0.22], dark: [1, 1, 1, 0.18] };
+const pillTone = (pill) => (st, a) => { const p = Array.isArray(pill) ? pill : (st.t.dark ? pill.dark : pill.light); return [p[0], p[1], p[2], p[3] * a]; };
+
 const SYSTEM_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif';
 const TINT = { light: 'rgb(2, 97, 189)', dark: '#0A84FF' };
 
@@ -45,7 +55,7 @@ function lensRow(stage, o) {
   const pillX = (g, v) => clamp(g.b.x + g.pad + (v + 0.5) * g.cw, g.b.x + g.inset + g.pw / 2, g.b.x + g.b.w - g.inset - g.pw / 2);
 
   const drag = new DampedDrag(stage, el, {
-    value: selected, range: [0, n - 1], pressedScale,
+    value: selected, range: [0, n - 1], pressedScale, smooth: o.smooth !== false,
     onDrag: (dx) => { const g = geom(); drag.updateValue(clamp(drag.target + dx / g.cw, 0, n - 1)); },
     onDragStop: (moved, e) => {
       const g = geom();
@@ -54,7 +64,8 @@ function lensRow(stage, o) {
     },
   });
   function choose(i, fire) {
-    drag.animateToValue(i, { damping: motion.damping(0.82), stiffness: motion.stiffness(240), threshold: 0.001 });
+    // the slide: smooth by default (critically damped, no bounce); smooth: false brings back the jelly
+    drag.animateToValue(i, { damping: o.smooth === false ? motion.damping(0.82) : 1, stiffness: motion.stiffness(240), threshold: 0.001 });
     if (i === current) return;
     current = i;
     cells.forEach((c, k) => { c.setAttribute('aria-selected', String(k === i)); c.tabIndex = k === i ? 0 : -1; });
@@ -80,16 +91,16 @@ function lensRow(stage, o) {
       if (p < 0.01) { o.drawRest(r, box, g, a); return; }
       // held: a lens of the chosen glass profile (Settings ▸ Liquid glass): Crystal's depth and prism, Frosted's blur,
       // Lite's flat pane, each growing in with the press; the resting fill fades out of it
-      const s = stage.style;
-      const spec = controlSpec(stage, { box, radius: box.h / 2, xform: xf, blurDp: 1 * p, refHDp: 10 * p, refADp: 14 * p, candyBase: false, alpha: a });
-      spec.depth = 0.5 * s.depth * p;
-      spec.disp = s.chroma * p;
+      const s = stage.style, L = { ...LENS, ...(o.lens ?? {}) };
+      const spec = controlSpec(stage, { box, radius: box.h / 2, xform: xf, blurDp: L.blurDp * p, refHDp: L.refHDp * p, refADp: L.refADp * p, candyBase: false, alpha: a });
+      spec.depth = L.depth * s.depth * p;
+      spec.disp = L.prism * s.chroma * p;
       spec.ctl = [s.bright + 0.04 * p, 1, mix(1, s.sat * (1.2 / 1.5), p)];
-      spec.wash = glassTint([1, 1, 1, 0.05 * p], s);
+      spec.wash = glassTint([...L.tint.slice(0, 3), L.tint[3] * p], s);
       spec.fill = o.restFill(stage, 1 - p);
-      spec.rim = p * 1.3 * s.highlight;
+      spec.rim = p * L.rim * s.highlight;
       spec.rimW = Math.max(1, 0.75 * g.u);
-      spec.bevel = 0.15 * p;
+      spec.bevel = L.bevel * p;
       r.glass(spec);
     },
   };
@@ -128,20 +139,19 @@ function barGlass(stage, r, box, alpha, xform, glow = 0, glowPos = [0, 0]) {
 /**
  * GlassTabBar: iOS 26's floating tab bar. tabs: [{ label, icon }]; tint: the selected item's colour (default Apple's
  * measured blue); labels: true shows each tab's name under its icon (by default icons only, the name kept for screen
- * readers); search: { label, placeholder, onOpen, onClose, onInput, onSubmit } adds the round search button to
+ * readers); pill: the resting pill's colour (PILL); lens: the held lens's glass (LENS); smooth: false for a bouncy
+ * lens; search: { label, placeholder, onOpen, onClose, onInput, onSubmit } adds the round search button to
  * its right, which opens iOS 26's search: the bar folds into a circle holding the chosen tab's icon and the button
  * stretches into a field across the room it leaves. A tap on that circle, Esc, or clear on an empty field folds back.
  */
-export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search = null, labels = false, heightDp = 62, z = 10, group = null, label = 'Tabs' }) {
-  // the resting pill: a grey a little darker than the glass, as in Apple's (its 0.11 was measured over its frosted
-  // bar; over this clear glass the same contrast takes 0.22)
-  const tone = (st, a) => (st.t.dark ? [1, 1, 1, 0.18 * a] : [0, 0, 0, 0.22 * a]);
+export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search = null, labels = false, pill = PILL, lens = null, smooth = true, heightDp = 62, z = 10, group = null, label = 'Tabs' }) {
+  const tone = pillTone(pill);
   // 0: tabs, 1: searching. The bar folds on a smooth spring (it never stalls at the circle), the field opens on the
   // drip menu's bouncy one: it always fills the room the bar leaves and stretches past it by its bounce
   const e = new Spring(0, 0.001), f = new Spring(0, 0.001);
   const shown = () => clamp(1 - e.value * 1.6, 0, 1); // the tabs fade out early as the bar folds
   const row = lensRow(stage, {
-    items: tabs, selected, onSelect, heightDp, z, group, label, kind: 'tabbar', labels, // icons only unless labels: true
+    items: tabs, selected, onSelect, heightDp, z, group, label, kind: 'tabbar', labels, lens, smooth, // icons only unless labels: true
     pressedScale: 1.3, padDp: 14.5, insetDp: 4, pillScale: 1.27, iconDp: 24,
     // held, the whole bar swells a touch (8 pt across) under the lens
     drawBack: (r, g, alpha) => { const s = 1 + (8 * g.u * g.p) / g.b.w; barGlass(stage, r, g.b, alpha, [s, s, 0, 0]); },
@@ -261,12 +271,12 @@ export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search 
 }
 
 /** GlassSegmentedControl: iOS 26's segmented control: a capsule track, a white thumb that turns into a lens when held. */
-export function GlassSegmentedControl(stage, { options, selected = 0, onSelect, tint, heightDp = 38, z = 10, group = null, label = 'Choose' }) {
+export function GlassSegmentedControl(stage, { options, selected = 0, onSelect, tint, pill = PILL, lens = null, smooth = true, heightDp = 38, z = 10, group = null, label = 'Choose' }) {
   const items = options.map((t) => (typeof t === 'string' ? { label: t } : t));
-  const tone = (st, a) => (st.t.dark ? [1, 1, 1, 0.18 * a] : [0, 0, 0, 0.22 * a]); // the tab bar's pill
+  const tone = pillTone(pill); // the tab bar's pill
   // the tab bar's own glass and grey pill, so the two read as one family
   const row = lensRow(stage, {
-    items, selected, onSelect, heightDp, z, group, label, kind: 'segctl',
+    items, selected, onSelect, heightDp, z, group, label, kind: 'segctl', lens, smooth,
     pressedScale: 1.32, padDp: 3, insetDp: 3, pillScale: 1, iconDp: 18,
     drawBack: (r, g, alpha) => { const s = 1 + (6 * g.u * g.p) / g.b.w; barGlass(stage, r, g.b, alpha, [s, s, 0, 0]); },
     drawRest: (r, box, g, alpha) => r.flat({ box, radius: box.h / 2, color: tone(stage, 1), alpha }),
