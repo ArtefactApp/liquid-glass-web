@@ -197,9 +197,11 @@ export function GlassVoiceCard(stage, { src = null, record = true, label = 'Voic
   const surf = glassCard(stage, { className: 'gx-voice', radiusDp, heightDp, group, z, label });
   const B = surf.body;
   B.style.color = ink;
-  // the ovals: shapes in the scene, so moving them costs nothing to draw
-  const rest = Array.from({ length: count }, (_, i) => 0.3 + 0.6 * Math.sqrt(Math.sin(Math.PI * ((i + 0.5) / count)))); // at rest, a bell
-  const ovals = rest.map(() => { const o = h('span', { class: 'tick-disc gx-oval', 'aria-hidden': 'true' }); o.style.setProperty('--ink-bg', ink); return o; });
+  // the ovals: true ellipses with a soft glow, each drawn once and stretched by its transform (nothing redrawn as
+  // they move); at rest a bell, the middle tallest
+  const rest = Array.from({ length: count }, (_, i) => 0.42 + 0.58 * Math.pow(Math.sin(Math.PI * ((i + 0.5) / count)), 1.4));
+  const OVAL = '<svg viewBox="0 0 24 100" width="100%" height="100%" overflow="visible"><defs><filter id="og" x="-100%" y="-15%" width="300%" height="130%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><ellipse cx="12" cy="50" rx="8.4" ry="46" fill="currentColor" filter="url(#og)"/></svg>';
+  const ovals = rest.map(() => { const o = h('span', { class: 'ico gx-oval', 'aria-hidden': 'true' }); o.innerHTML = OVAL; o.style.color = ink; return o; });
   const wave = h('div', { class: 'gx-ovals', 'aria-hidden': 'true' }, ...ovals);
   const level = rest.slice();
   const show = () => ovals.forEach((o, i) => { o.style.transform = `scaleY(${level[i].toFixed(3)})`; });

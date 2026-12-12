@@ -170,11 +170,12 @@ function widgetsPane(stage, g, api) {
     glass: true, title: 'NEW PLAN', group: g, maxItems: 3, onToggle: (it) => say('plan:' + it.text + ':' + it.done),
     items: [{ text: 'Buy food', done: true }, { text: 'Gym', done: false }, { text: 'Invest', done: false }],
   });
-  const note = GlassPhotoNoteCard(stage, { src: PHOTO, title: 'Image Notes', caption: '2h ago', group: g, heightDp: 176 });
-  const files = GlassFilesCard(stage, { group: g, heightDp: 118, onOpen: () => say('files') });
+  const note = GlassPhotoNoteCard(stage, { src: PHOTO, title: 'Image Notes', caption: '2h ago', group: g, heightDp: 150 });
+  const files = GlassFilesCard(stage, { group: g, heightDp: 112, onOpen: () => say('files') });
   const shop = ListCard(stage, {
     glass: true, title: 'Shopping List', group: g, maxItems: 3, onToggle: (it) => say('shop:' + it.text + ':' + it.done),
-    colors: { title: '#000', ink: '#000', doneInk: '#fff', ring: '#000', disc: '#fff', check: '#000', wash: [1, 1, 1, 0.34], doneWash: [0.06, 0.04, 0.03, 0.58] },
+    // untouched, its pills are the plan's (clear glass, white ring and words); ticked, a dark pill with a white disc
+    colors: { title: '#000', disc: '#fff', check: '#000', doneWash: [0.06, 0.04, 0.03, 0.58] },
     items: [{ text: 'Vegetables', done: true }, { text: 'Fruits', done: false }, { text: 'Grocery', done: false }],
   });
   const thought = GlassThoughtCard(stage, { date: '1 Jun 2026', group: g });

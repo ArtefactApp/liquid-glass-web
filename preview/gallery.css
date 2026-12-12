@@ -245,7 +245,7 @@ html.ink-on input, html.ink-on input::placeholder { -webkit-text-fill-color: cur
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .wg-pills { position: relative; margin-top: calc(18 * var(--dp)); display: flex; flex-direction: column; gap: calc(8 * var(--dp)); }
 .gc.wg-pill { width: 100%; justify-content: flex-start; }
-.wg-pill .gc-in { display: flex; align-items: center; gap: calc(10 * var(--dp)); width: 100%; min-width: 0; }
+.wg-pill .gc-in { display: flex; align-items: center; justify-content: flex-start; gap: calc(10 * var(--dp)); width: 100%; min-width: 0; } /* every tick at the same place */
 .wg-tick { position: relative; flex: none; width: calc(24 * var(--dp)); height: calc(24 * var(--dp)); }
 .wg-ring { position: absolute; inset: 0; display: block; }
 .tick-disc.wg-disc { position: absolute; left: 0; top: 0; width: calc(24 * var(--dp)); height: calc(24 * var(--dp)); --ink-bg: #fff; background: var(--ink-bg); border-radius: 50%; display: grid; place-items: center; transform: scale(0); }
@@ -288,8 +288,8 @@ html.ink-on input, html.ink-on input::placeholder { -webkit-text-fill-color: cur
 .wg-count { position: absolute; left: calc(16 * var(--dp)); top: calc(16 * var(--dp)); font: 500 calc(13 * var(--dp)) / calc(18 * var(--dp)) Outfit, sans-serif; }
 .wg-recent { height: auto; min-height: calc(226 * var(--dp)); }
 .wg.wg-glass { padding: 0; }
-.wg-glass .gs-body { padding: calc(20 * var(--dp)) calc(12 * var(--dp)) calc(12 * var(--dp)); height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
-.wg-glass .wg-pills { margin-top: auto; padding-top: calc(18 * var(--dp)); } /* a taller card keeps its pills along the bottom */
+.wg-glass .gs-body { padding: calc(18 * var(--dp)) calc(12 * var(--dp)) calc(14 * var(--dp)); height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
+.wg-glass .wg-pills { margin-top: calc(16 * var(--dp)); } /* the title and its pills stay together, centred in a taller card */
 
 /* bento: cards in a row share a height, so neither column ends ragged */
 .bento { display: grid; grid-template-columns: 1fr 1fr; gap: calc(12 * var(--dp)); }
@@ -328,7 +328,7 @@ html.ink-on input, html.ink-on input::placeholder { -webkit-text-fill-color: cur
 .gx-bottom { position: absolute; left: calc(18 * var(--dp)); right: calc(16 * var(--dp)); bottom: calc(14 * var(--dp)); }
 .gx-note-title { font: 400 calc(19 * var(--dp)) / calc(25 * var(--dp)) Outfit, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gx-mono { margin-top: calc(4 * var(--dp)) !important; font: 400 calc(14 * var(--dp)) / calc(18 * var(--dp)) ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: calc(1 * var(--dp)); opacity: .85; }
-.gx-papers { position: absolute; left: calc(12 * var(--dp)); right: calc(12 * var(--dp)); top: calc(10 * var(--dp)); bottom: calc(58 * var(--dp)); }
+.gx-papers { position: absolute; left: calc(12 * var(--dp)); right: calc(12 * var(--dp)); top: calc(8 * var(--dp)); bottom: calc(54 * var(--dp)); }
 .gx-papers .gx-pic { position: absolute; }
 .gx-files-row { position: absolute; left: calc(12 * var(--dp)); right: calc(12 * var(--dp)); bottom: calc(12 * var(--dp)); display: flex; align-items: center; gap: calc(12 * var(--dp)); }
 .gx-files-title { font: 300 calc(15.5 * var(--dp)) / calc(20 * var(--dp)) Outfit, sans-serif; }
@@ -341,7 +341,8 @@ html.ink-on input, html.ink-on input::placeholder { -webkit-text-fill-color: cur
 .gx-top { position: absolute; left: calc(18 * var(--dp)); top: calc(16 * var(--dp)); right: calc(16 * var(--dp)); }
 .gx-photo-title { font: 600 calc(17 * var(--dp)) / calc(22 * var(--dp)) Outfit, sans-serif; }
 .gx-photo-sub { font: 600 calc(12 * var(--dp)) / calc(16 * var(--dp)) Outfit, sans-serif; }
-.gx-chips { position: absolute; left: calc(10 * var(--dp)); right: calc(10 * var(--dp)); bottom: calc(10 * var(--dp)); display: flex; justify-content: flex-end; gap: calc(6 * var(--dp)); }
+.gx-chips { position: absolute; left: calc(10 * var(--dp)); right: calc(10 * var(--dp)); bottom: calc(10 * var(--dp)); display: flex; justify-content: flex-start; gap: calc(6 * var(--dp)); }
+.gx-chips > :first-child { margin-left: auto; } /* right-aligned, but too wide overflows to the right, where it is measured */
 .gx-chips.compact .gx-chip-icon { display: none; } /* too narrow for the icons: the words stay */
 .gx-chip-text { font: 300 calc(16 * var(--dp)) / calc(20 * var(--dp)) Outfit, sans-serif; white-space: nowrap; }
 .gx-chips .gc-in { display: flex; align-items: center; gap: calc(8 * var(--dp)); }
@@ -352,6 +353,6 @@ html.ink-on input, html.ink-on input::placeholder { -webkit-text-fill-color: cur
 .gx-art .tick-disc.gx-art-bg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; transform: none; }
 
 /* the voice card's ovals (lib/cards.js): each scales with its band of the sound */
-.gx-ovals { display: flex; align-items: center; justify-content: center; gap: calc(3.5 * var(--dp)); height: calc(44 * var(--dp)); margin: calc(20 * var(--dp)) auto 0; }
-.tick-disc.gx-oval { position: relative; left: auto; top: auto; width: calc(8 * var(--dp)); height: calc(40 * var(--dp)); border-radius: 999px; transform-origin: center; background: var(--ink-bg); }
+.gx-ovals { display: flex; align-items: center; justify-content: center; gap: calc(1 * var(--dp)); height: calc(64 * var(--dp)); margin: calc(4 * var(--dp)) auto 0; }
+.gx-oval { display: block; flex: none; width: calc(14 * var(--dp)); height: calc(62 * var(--dp)); transform-origin: center; }
 .gx-voice .gx-mic { position: absolute; right: calc(10 * var(--dp)); top: calc(10 * var(--dp)); }
