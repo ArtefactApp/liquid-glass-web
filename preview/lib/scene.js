@@ -26,15 +26,14 @@ async function image(src) {
 }
 
 export async function loadImages(base = 'assets/') {
-  const [sky_desk, sky_thoughts, sky_today, sheet, aurora, local, bigsur, ...walls] = await Promise.all([
+  const [sky_desk, sky_thoughts, sky_today, sheet, aurora, bigsur, ...walls] = await Promise.all([
     image(base + 'sky_desk.png'), image(base + 'sky_thoughts.png'), image(base + 'sky_today.png'), image(base + '04-pdf-viewer.png'),
     image(base + 'aurora.jpg'),
-    image(base + 'local/wall.jpg').catch(() => null), // the owner's own picture: git-ignored, may be absent
     image(base + 'local/bigsur.jpg').catch(() => null), // Apple's Big Sur wallpaper, the owner's pick: git-ignored too
     // the owner's walls (photographs whose licences are not for publishing): git-ignored, each may be absent
     ...LOCAL_WALLS.map((n) => image(base + `local/walls/${n}.jpg`).catch(() => null)),
   ]);
-  return { sky_desk, sky_thoughts, sky_today, sheet, aurora, local, bigsur, ...Object.fromEntries(LOCAL_WALLS.map((n, i) => [n, walls[i]])) };
+  return { sky_desk, sky_thoughts, sky_today, sheet, aurora, bigsur, ...Object.fromEntries(LOCAL_WALLS.map((n, i) => [n, walls[i]])) };
 }
 
 // the text area of the app's PDF viewer screenshot, without its own bars
@@ -43,7 +42,6 @@ export const CROP = { sx: 0, sy: 215, sw: 687, sh: 950 };
 // How each photograph is laid down: which part stays in view when the screen is narrower than the picture.
 const PHOTOS = {
   aurora: { focusX: 0.42, focusY: 0.5 },
-  local: { focusX: 0.5, focusY: 0.42 },
   bigsur: { focusX: 0.45, focusY: 0.5 },
   lake: { focusX: 0.4, focusY: 0.5 },      // a misty autumn forest over a still lake
   misurina: { focusX: 0.5, focusY: 0.5 },  // Misurina at sunset

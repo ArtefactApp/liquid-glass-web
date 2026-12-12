@@ -71,7 +71,7 @@ export class GlassStage {
     this.themeName = opts.theme ?? 'light';
     this.presetName = opts.preset ?? 'crystal';
     this.mood = opts.mood ?? 'Desk';
-    this.bg = opts.bg ?? 'auto';  // 'local' (the owner's picture), 'aurora' (a public-domain photo), 'wall' (the app's painted wall); auto = local if there is one
+    this.bg = opts.bg ?? 'auto';  // a photograph's name (see scene.js), or 'wall' (the app's painted wall); auto = the owner's first photo present, else the aurora
     this.sheetEl = null; // an element whose rect holds a page of print in the scene
     this.layers = [];
     this.tickers = new Set();
@@ -137,8 +137,8 @@ export class GlassStage {
   get wallName() {
     // auto: the owner's picture in the light theme, the night-sky photograph in the dark one (white ink needs a dark wall)
     if (this.bg === 'auto') {
-      for (const n of ['lake', 'bigsur']) if (this.images?.[n]) return n;
-      return this.themeName === 'dark' || !this.images?.local ? 'aurora' : 'local';
+      for (const n of ['lake', 'misurina', 'coast', 'snow', 'bigsur']) if (this.images?.[n]) return n;
+      return 'aurora'; // a copy without the owner's photographs
     }
     if (this.bg === 'wall' || this.bg === 'aurora') return this.bg;
     return this.images?.[this.bg] ? this.bg : 'aurora'; // a photo that is not here: the aurora, which always is
