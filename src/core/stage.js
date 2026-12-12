@@ -267,7 +267,8 @@ export class GlassStage {
 
   /**
    * Keeps the layers with from <= z < to inside rect() (device px; null for no clip): a scrolling pane's content stops
-   * short of the dock above it, glass and words alike, instead of sliding under it.
+   * short of the dock above it, glass and words alike, instead of sliding under it. rect().fade (px) fades them out
+   * over the clip's bottom edge instead of cutting them.
    */
   setClip(from, to, rect) { this.clip = rect ? { from, to, rect } : null; this.forceFull = true; this.wake(); }
 
@@ -277,8 +278,8 @@ export class GlassStage {
     let clipR = null;
     if (this.clip) {
       const k = this.clip.rect();
-      clipR = k ? { x: Math.max(0, Math.floor(k.x)), y: Math.max(0, Math.floor(k.y)), w: Math.ceil(k.w), h: Math.ceil(k.h) } : null;
-      const key = clipR ? `${clipR.x},${clipR.y},${clipR.w},${clipR.h}` : '';
+      clipR = k ? { x: Math.max(0, Math.floor(k.x)), y: Math.max(0, Math.floor(k.y)), w: Math.ceil(k.w), h: Math.ceil(k.h), fade: Math.round(k.fade ?? 0) } : null;
+      const key = clipR ? `${clipR.x},${clipR.y},${clipR.w},${clipR.h},${clipR.fade}` : '';
       if (key !== this.clipKey) { this.clipKey = key; this.forceFull = true; } // a new clip: what was drawn outside it is stale
     }
     const ls = this.layers.filter((l) => l.visible()).sort((a, b) => zOf(a) - zOf(b) || ordOf(a) - ordOf(b));

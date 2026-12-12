@@ -130,8 +130,11 @@ export function GlassPlayerCard(stage, { art, src = null, title = 'Untitled', ar
   draw(true);
   const seekTo = (t) => { at = clamp(t, 0, dur); if (audio) audio.currentTime = at; draw(); onSeek?.(at); };
   const seek = (e) => { const r = scrub.getBoundingClientRect(); seekTo(((e.clientX - r.left) / r.width) * dur); };
-  scrub.addEventListener('pointerdown', (e) => { scrub.setPointerCapture(e.pointerId); seek(e); });
+  let held = false; // while the thumb is held, it is where the finger is: the audio's clock catches up after
+  scrub.addEventListener('pointerdown', (e) => { held = true; scrub.setPointerCapture(e.pointerId); seek(e); });
   scrub.addEventListener('pointermove', (e) => { if (scrub.hasPointerCapture(e.pointerId)) seek(e); });
+  const letGo = () => { held = false; t = performance.now(); };
+  scrub.addEventListener('pointerup', letGo); scrub.addEventListener('pointercancel', letGo); scrub.addEventListener('lostpointercapture', letGo);
   scrub.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') seekTo(at + 5); else if (e.key === 'ArrowLeft') seekTo(at - 5);
     else if (e.key === 'Home') seekTo(0); else if (e.key === 'End') seekTo(dur); else return;
@@ -141,6 +144,7 @@ export function GlassPlayerCard(stage, { art, src = null, title = 'Untitled', ar
   stage.addTicker(() => {
     const now = performance.now(), dt = (now - t) / 1000; t = now;
     if (!playing) return false;
+    if (held) return playing;
     if (audio) at = audio.currentTime; else { at += dt; if (at >= dur) { at = dur; finish(); } }
     draw();
     return playing;

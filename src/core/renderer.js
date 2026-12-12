@@ -212,6 +212,7 @@ export class FrameRenderer {
     this.#state(false);
     const pr = this.prog.blit;
     gl.useProgram(pr.p);
+    this.#set(pr, 'uFade', this.fade ?? [0, 0]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, fromBase ? this.baseTex : this.sceneTex);
     this.#set(pr, 'uDim', [0, 0, 0, 0]);
@@ -240,6 +241,7 @@ export class FrameRenderer {
     if (sc) { gl.enable(gl.SCISSOR_TEST); gl.scissor(sc.x, this.H - (sc.y + sc.h), sc.w, sc.h); } else gl.disable(gl.SCISSOR_TEST);
     const pr = this.prog.blit;
     gl.useProgram(pr.p);
+    this.#set(pr, 'uFade', this.fade ?? [0, 0]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.frameTex);
     this.#set(pr, 'uDim', [0, 0, 0, 0]);
@@ -252,6 +254,7 @@ export class FrameRenderer {
     this.#state(true);
     const pr = this.prog.flat;
     gl.useProgram(pr.p);
+    this.#set(pr, 'uFade', this.fade ?? [0, 0]);
     const xf = s.xform ?? [1, 1, 0, 0];
     this.#set(pr, 'uBox', [s.box.x, s.box.y, s.box.w, s.box.h]);
     this.#set(pr, 'uXform', xf);
@@ -271,6 +274,7 @@ export class FrameRenderer {
     this.#state(true);
     const pr = this.prog.ink;
     gl.useProgram(pr.p);
+    this.#set(pr, 'uFade', this.fade ?? [0, 0]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, t.tex);
     this.#set(pr, 'uBox', [s.box.x, s.box.y, s.box.w, s.box.h]);
@@ -293,6 +297,7 @@ export class FrameRenderer {
     this.#state(true);
     const pr = this.prog.shadow;
     gl.useProgram(pr.p);
+    this.#set(pr, 'uFade', this.fade ?? [0, 0]);
     this.#set(pr, 'uBox', [s.box.x, s.box.y, s.box.w, s.box.h]);
     this.#set(pr, 'uRadius', s.radius);
     this.#set(pr, 'uBlur', s.blur);
@@ -335,6 +340,7 @@ export class FrameRenderer {
     if (stride > 1) gl.generateMipmap(gl.TEXTURE_2D);
     const pr = this.prog.blur;
     gl.useProgram(pr.p);
+    this.#set(pr, 'uFade', this.fade ?? [0, 0]);
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, sc.sw, sc.sh);
@@ -397,8 +403,9 @@ export class FrameRenderer {
       const x0 = Math.max(b.x, k.x), y0 = Math.max(b.y, k.y), x1 = Math.min(b.x + b.w, k.x + k.w), y1 = Math.min(b.y + b.h, k.y + k.h);
       if (x1 <= x0 || y1 <= y0) return;
       this.scissor = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      if (k.fade) this.fade = [k.y + k.h - k.fade, k.y + k.h]; // it fades out over the clip's last `fade` px
     }
-    try { this.#exec(c); } finally { this.scissor = saved; }
+    try { this.#exec(c); } finally { this.scissor = saved; this.fade = null; }
   }
 
   #exec(c) {
@@ -438,6 +445,7 @@ export class FrameRenderer {
     this.#state(true);
     const pr = this.prog.surface;
     gl.useProgram(pr.p);
+    this.#set(pr, 'uFade', this.fade ?? [0, 0]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, bd.tex);
     const z = [0, 0, 0, 0];
@@ -479,6 +487,7 @@ export class FrameRenderer {
     this.#state(true);
     const pr = this.prog.liquid;
     gl.useProgram(pr.p);
+    this.#set(pr, 'uFade', this.fade ?? [0, 0]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, bd.tex);
     this.#set(pr, 'uRegion', bd.region);

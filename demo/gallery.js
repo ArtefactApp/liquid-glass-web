@@ -282,7 +282,8 @@ async function boot() {
   // above it, where the page's own text fades out (gallery.css), instead of under it
   stage.setClip(-1, 20, () => {
     const r = stage.rect(phone), dockTop = stage.rect($('dock')).y;
-    return { x: r.x, y: r.y, w: r.w, h: Math.max(0, dockTop - 14 * stage.u - r.y) };
+    // it fades out over 36 dp, ending 6 dp above the dock, as the page's own text does (.pane's mask in gallery.css)
+    return { x: r.x, y: r.y, w: r.w, h: Math.max(0, dockTop - 6 * stage.u - r.y), fade: 36 * stage.u };
   });
 
   // a wall whose photograph is not here (they are the owner's, kept out of the repository) is not offered

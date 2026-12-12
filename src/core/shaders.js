@@ -44,6 +44,8 @@ out vec4 outColor;
 uniform sampler2D uSrc;
 uniform vec4 uBox;     // where the picture goes: x, y, w, h in frame px
 uniform float uAlpha;
+uniform vec2 uFade;      // a band (frame px, top to bottom) over which the draw fades out: a clipped pane's bottom edge
+float fadeAt(float y) { return uFade.y > uFade.x ? 1.0 - smoothstep(uFade.x, uFade.y, y) : 1.0; }
 uniform float uUseClip;
 uniform vec4 uClip;    // x, y, w, h
 uniform float uClipR;
@@ -59,7 +61,7 @@ void main() {
     m = clamp(0.5 - d, 0.0, 1.0);
     if (uUseClip > 1.5) m = 1.0 - m; // 2: keep what is outside
   }
-  outColor = uImage > 0.5 ? c * (uAlpha * m) : vec4(uColor.rgb, 1.0) * (c.a * uColor.a * uAlpha * m);
+  outColor = (uImage > 0.5 ? c * (uAlpha * m) : vec4(uColor.rgb, 1.0) * (c.a * uColor.a * uAlpha * m)) * fadeAt(vPos.y);
 }`;
 
 // Separable gaussian in region space. uStride spaces the taps; uLod picks the mip that already
@@ -181,6 +183,8 @@ uniform float uRimMode;  // 0 = Highlight.Default (45 degrees), 1 = Highlight.Am
 uniform float uGlow;
 uniform vec2 uGlowPos;
 uniform float uAlpha;
+uniform vec2 uFade;      // a band (frame px, top to bottom) over which the draw fades out: a clipped pane's bottom edge
+float fadeAt(float y) { return uFade.y > uFade.x ? 1.0 - smoothstep(uFade.x, uFade.y, y) : 1.0; }
 // an optional outline in polar form (the loader's morphing shapes): uShapeN radii around the centre, as fractions of
 // the half size, the first at angle uShapeRot; 0 keeps the rounded rectangle
 uniform float uBevel;    // a lit inner edge (0 = none): the band under the rim lighter toward the top left, darker away
@@ -289,7 +293,7 @@ void main() {
   }
 
   col = clamp(col, 0.0, 1.0);
-  outColor = vec4(col * cover * uAlpha, cover * uAlpha);
+  outColor = vec4(col * cover * uAlpha, cover * uAlpha) * fadeAt(vPos.y);
 }`;
 
 // A flat rounded rectangle (a toggle's track, a tab's pill, a chip's paint).
@@ -303,12 +307,14 @@ uniform vec4 uXform;
 uniform float uRadius;
 uniform vec4 uColor;
 uniform float uAlpha;
+uniform vec2 uFade;      // a band (frame px, top to bottom) over which the draw fades out: a clipped pane's bottom edge
+float fadeAt(float y) { return uFade.y > uFade.x ? 1.0 - smoothstep(uFade.x, uFade.y, y) : 1.0; }
 void main() {
   vec2 hs = uBox.zw * 0.5;
   vec2 c = (vPos - (uBox.xy + hs) - uXform.zw) / uXform.xy;
   float cover = clamp(0.5 - sdRoundedRect(c, hs, uRadius), 0.0, 1.0);
   float a = uColor.a * cover * uAlpha;
-  outColor = vec4(uColor.rgb * a, a);
+  outColor = vec4(uColor.rgb * a, a) * fadeAt(vPos.y);
 }`;
 
 // A soft shadow outside a rounded rectangle (shadowElevation: it is not drawn under the glass).
@@ -323,13 +329,15 @@ uniform float uBlur;
 uniform vec2 uOffset;
 uniform vec4 uColor;
 uniform float uAlpha;
+uniform vec2 uFade;      // a band (frame px, top to bottom) over which the draw fades out: a clipped pane's bottom edge
+float fadeAt(float y) { return uFade.y > uFade.x ? 1.0 - smoothstep(uFade.x, uFade.y, y) : 1.0; }
 void main() {
   vec2 hs = uBox.zw * 0.5;
   float sd = sdRoundedRect(vPos - (uBox.xy + hs) - uOffset, hs, uRadius);
   float outside = sdRoundedRect(vPos - (uBox.xy + hs), hs, uRadius);
   float s = max(uBlur * 0.5, 0.5);
   float a = uColor.a * exp(-0.5 * pow(max(sd, 0.0) / s, 2.0)) * smoothstep(-0.5, 0.5, outside) * uAlpha;
-  outColor = vec4(uColor.rgb * a, a);
+  outColor = vec4(uColor.rgb * a, a) * fadeAt(vPos.y);
 }`;
 
 // The drip morph (LiquidMorph.kt): LiquidSdf + LiquidRefractionShader + LiquidSurfaceShader in one pass.
@@ -349,6 +357,8 @@ uniform float uDisp;
 uniform vec4 uWash;
 uniform float uRimA;
 uniform float uAlpha;
+uniform vec2 uFade;      // a band (frame px, top to bottom) over which the draw fades out: a clipped pane's bottom edge
+float fadeAt(float y) { return uFade.y > uFade.x ? 1.0 - smoothstep(uFade.x, uFade.y, y) : 1.0; }
 
 float sdCircle(vec2 p, vec2 c, float r) { return length(p - c) - r; }
 float sdRRect(vec2 p, vec4 b, float r) {
@@ -414,5 +424,5 @@ void main() {
   float surfA = a + r * (1.0 - a);
   vec3 outP = surfP + (1.0 - surfA) * (glass * cover);
   float outA = surfA + (1.0 - surfA) * cover;
-  outColor = vec4(outP, outA) * uAlpha;
+  outColor = vec4(outP, outA) * uAlpha * fadeAt(vPos.y);
 }`;

@@ -33,7 +33,18 @@ createServer(async (req, res) => {
       return;
     }
     const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' }).end(body);
+    const head = { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' };
+    // byte ranges: without them a browser cannot seek in audio or video (a seek snaps back to the start)
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (m) {
+      const size = body.length;
+      let a = m[1] === '' ? size - Number(m[2]) : Number(m[1]), b = m[1] === '' || m[2] === '' ? size - 1 : Number(m[2]);
+      a = Math.max(0, a); b = Math.min(size - 1, b);
+      if (a > b || a >= size) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }).end(); return; }
+      res.writeHead(206, { ...head, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 }).end(body.subarray(a, b + 1));
+      return;
+    }
+    res.writeHead(200, { ...head, 'Content-Length': body.length }).end(body);
   } catch {
     res.writeHead(404).end('not found');
   }

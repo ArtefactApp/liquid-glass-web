@@ -46,6 +46,17 @@ await p.mouse.click(sc.x + sc.width * 0.5, sc.y + sc.height / 2);
 await p.waitForTimeout(250);
 const half = await pl('position'), dur = await pl('duration');
 check(Math.abs(half - dur / 2) < 1.2, 'the scrubber seeks', `${half.toFixed(1)} of ${dur.toFixed(1)} s`);
+await p.waitForTimeout(900);
+const after = await pl('position');
+check(after > half + 0.3 && after < half + 2.5, 'it plays on from there (no snapping back)', `${half.toFixed(1)} s -> ${after.toFixed(1)} s`);
+// a drag held in place keeps the thumb under the finger while the track plays
+await p.mouse.move(sc.x + sc.width * 0.2, sc.y + sc.height / 2); await p.mouse.down();
+await p.mouse.move(sc.x + sc.width * 0.75, sc.y + sc.height / 2, { steps: 6 });
+await p.waitForTimeout(700);
+const heldAt = await pl('position');
+await p.mouse.up(); await p.waitForTimeout(700);
+const released = await pl('position');
+check(Math.abs(heldAt - dur * 0.75) < 0.6 && released > heldAt && released < heldAt + 2, 'dragging the thumb holds it there, then plays on', `${heldAt.toFixed(1)} s held, ${released.toFixed(1)} s after`);
 await tap(ppSel);
 const s1 = await pl('position'); await p.waitForTimeout(700); const s2 = await pl('position');
 check(!(await pl('playing')) && Math.abs(s2 - s1) < 0.05, 'pause stops the clock');
