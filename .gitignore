@@ -1,10 +1,7 @@
 node_modules/
-shots/
-shots-live/
-shots-phone/
+test-out/
+shots*/
 *.log
 
-# pictures not cleared for publishing (see preview/assets/local/README.txt)
-preview/assets/local/
-shots-gallery/
-shots-gphone/
+# pictures not cleared for publishing (the owner's walls, Big Sur): kept locally only
+demo/assets/local/

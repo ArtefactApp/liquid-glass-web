@@ -1,0 +1,51 @@
+/* The gallery page: its phone-sized frame, panes, settings strip and dock. The components' own styles are in
+   src/styles/glass.css. */
+:root { --hud-bg: rgba(255,255,255,.62); --hud-ink: #172033; }
+:root[data-theme="dark"] { --hud-bg: rgba(14,16,40,.62); --hud-ink: #EEF1FF; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #B3C5E8; font-family: Outfit, system-ui, sans-serif; color: var(--ink); }
+:root[data-theme="dark"] body { background: #0A0B1E; }
+#gl { position: fixed; inset: 0; display: block; }
+/* the phone-sized stage the components live on */
+#phone { position: fixed; top: 12px; left: calc(50% - 180 * var(--dp)); width: calc(360 * var(--dp)); pointer-events: none; }
+.pane { position: absolute; inset: 0; padding: calc(16 * var(--dp)); display: flex; flex-direction: column; gap: calc(14 * var(--dp)); pointer-events: none; }
+.pane[hidden] { display: none; }
+.pane > *, .pane .row > *, .pane .group > * { pointer-events: auto; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: calc(10 * var(--dp)); pointer-events: none; }
+.group { display: flex; flex-direction: column; gap: calc(8 * var(--dp)); pointer-events: none; }
+#hud { position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap;
+  justify-content: center; padding: 7px 10px; border-radius: 16px; background: var(--hud-bg); color: var(--hud-ink);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 13px; z-index: 5; }
+#hud label { display: flex; align-items: center; gap: 6px; }
+#hud .speed { flex-basis: 100%; justify-content: center; }
+#hud input[type=range] { width: 150px; accent-color: var(--sky); }
+#hud output { min-width: 3.4em; font-variant-numeric: tabular-nums; }
+#hud select { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 8px; padding: 3px 6px; opacity: .9; }
+#hud option { color: #172033; }
+.fail { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; margin: 0; font-size: 18px; }
+#overlay-root { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+#overlay-root > *, #overlay-root .scrim { pointer-events: auto; }
+/* ---- the phone's own furniture ---- */
+.pane { transition: none; }
+#dock { position: absolute; left: calc(16 * var(--dp)); right: calc(16 * var(--dp)); bottom: calc(12 * var(--dp)); pointer-events: none; }
+#dock > * { pointer-events: auto; }
+.sheet-slot { pointer-events: none; height: calc(420 * var(--dp)); }
+.spacer { flex: 1; }
+.sample-card { color: var(--ink); }
+.sample-card p { margin: 0; }
+.stack { display: flex; flex-direction: column; gap: calc(10 * var(--dp)); }
+.sliderrow { display: flex; align-items: center; gap: calc(12 * var(--dp)); width: 100%; }
+.sliderrow .label { min-width: calc(54 * var(--dp)); }
+.lbl-row { display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--dp)); width: 100%; }
+@media (min-width: 960px) { #hud { left: 12px; top: 12px; bottom: auto; transform: none; flex-direction: column; align-items: flex-start; gap: 6px; } }
+/* panes scroll; the dock floats over the bottom */
+.pane { overflow-y: auto; overflow-x: hidden; padding-bottom: calc(110 * var(--dp)); scrollbar-width: none; overscroll-behavior: contain; }
+.pane::-webkit-scrollbar { display: none; }
+.pane > * { flex: none; }
+/* page content (inputs, flat shapes) fades out under the dock, as the bar's glass hides it on iOS; the glass itself still shows it */
+.pane { -webkit-mask-image: linear-gradient(#000 calc(100% - 104 * var(--dp)), transparent calc(100% - 88 * var(--dp))); mask-image: linear-gradient(#000 calc(100% - 104 * var(--dp)), transparent calc(100% - 88 * var(--dp))); }
+.card-title { margin: 0 0 calc(10 * var(--dp)); font: 600 calc(13 * var(--dp)) / calc(18 * var(--dp)) Outfit, sans-serif; color: var(--ink); opacity: .75; }
+.choices { display: flex; flex-direction: column; gap: calc(2 * var(--dp)); }
+.choice { display: flex; align-items: center; gap: calc(8 * var(--dp)); }
+.choice .label { font: 500 calc(15 * var(--dp)) / calc(20 * var(--dp)) Outfit, sans-serif; color: var(--ink); }
+.stepper-box { display: flex; justify-content: center; margin: calc(4 * var(--dp)) 0 calc(14 * var(--dp)); }
+.loader-box { display: grid; place-items: center; min-height: calc(96 * var(--dp)); }

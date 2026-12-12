@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
-const root = resolve(process.argv[2] ?? 'preview');
+const root = resolve(process.argv[2] ?? '.'); // the repository: /demo/ is the gallery, /src/ the library it loads
 const port = Number(process.env.PORT ?? 5173);
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -12,6 +12,9 @@ const types = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
+  '.gif': 'image/gif',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.ttf': 'font/ttf',

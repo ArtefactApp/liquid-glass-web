@@ -5,7 +5,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
 const [outDir = 'shots', browserName = 'chromium', ...custom] = process.argv.slice(2);
-const base = process.env.URL ?? 'http://127.0.0.1:5173/';
+const base = process.env.URL ?? 'http://127.0.0.1:5173/demo/';
 mkdirSync(outDir, { recursive: true });
 
 const defaults = [

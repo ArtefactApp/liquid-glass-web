@@ -5,7 +5,7 @@
 import { chromium, firefox, webkit } from 'playwright';
 
 const browserName = process.argv[2] ?? 'chromium';
-const base = process.env.URL ?? 'http://127.0.0.1:5173/gallery.html';
+const base = process.env.URL ?? 'http://127.0.0.1:5173/demo/index.html';
 const engine = { chromium, firefox, webkit }[browserName];
 const args = browserName === 'chromium' ? ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [];
 const browser = await engine.launch({ args });

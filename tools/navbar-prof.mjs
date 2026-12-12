@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 900, height: 820 }, deviceScaleFactor: 1 });
 p.on('pageerror', (e) => console.log('pageerror', e.message));
-await p.goto('http://127.0.0.1:5173/gallery.html?pane=buttons&perf=1');
+await p.goto('http://127.0.0.1:5173/demo/index.html?pane=buttons&perf=1');
 await p.waitForSelector('html[data-ready]'); await p.waitForTimeout(2500);
 // count how often a picture is rebuilt while the navbar lens is dragged across
 await p.evaluate(() => {
