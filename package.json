@@ -1,0 +1,29 @@
+{
+  "name": "artefact-web",
+  "version": "1.0.0",
+  "description": "Artefact's liquid glass for the web: WebGL port of the Android app's glass components",
+  "main": "index.js",
+  "scripts": {
+    "preview": "node tools/serve.mjs",
+    "shots": "node tools/shots.mjs shots",
+    "test:live": "node tools/interact.mjs shots-live",
+    "test:phone": "node tools/phone.mjs shots-phone",
+    "test:gallery": "node tools/gallery-test.mjs shots-gallery",
+    "test:gallery-phone": "node tools/gallery-phone.mjs shots-gphone"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT OR Apache-2.0",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^11.5.1",
+      "onFail": "download"
+    }
+  },
+  "type": "module",
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  },
+  "private": true
+}

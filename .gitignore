@@ -1,0 +1,10 @@
+node_modules/
+shots/
+shots-live/
+shots-phone/
+*.log
+
+# pictures not cleared for publishing (see preview/assets/local/README.txt)
+preview/assets/local/
+shots-gallery/
+shots-gphone/

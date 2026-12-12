@@ -1,0 +1,27 @@
+Artefact web: third-party material
+
+Adapted code
+  The refraction lens, chromatic-aberration fringe and rim-highlight shaders in preview/src/shaders.js and
+  preview/lib/shaders.js are adapted (AGSL to GLSL) from AndroidLiquidGlass by Kyant0, Copyright 2025 Kyant, licensed under the
+  Apache License 2.0. Source: https://github.com/Kyant0/AndroidLiquidGlass
+  Licence text: preview/assets/LICENSE-AndroidLiquidGlass-Apache-2.0.txt
+
+Photograph
+  The wall behind the gallery is "Aurora borealis over Eielson Air Force Base, Alaska", a United States Air Force
+  photo by Senior Airman Joshua Strang, in the public domain as a work of the US federal government.
+  Source and details: preview/assets/CREDITS-aurora.txt
+
+Fonts (SIL Open Font License 1.1)
+  Outfit: preview/assets/OFL-Outfit.txt
+  Doto, DM Serif Display, Fraunces, Plus Jakarta Sans, Bricolage Grotesque: preview/assets/fonts/OFL-*.txt
+  doto-desk.ttf and fraunces-tools.ttf are fixed instances of Doto and Fraunces (fontTools instancer, at the
+  settings the Artefact app uses), renamed "Doto Desk" and "Fraunces Tools"; neither font reserves a name.
+
+Icons
+  Lucide, ISC licence: preview/assets/LICENSE-lucide.txt
+  Material Icons (Rounded), Apache License 2.0: preview/assets/material/LICENSE-material-icons.txt
+
+Artefact's own material
+  The morph, press and spring behaviour follow Artefact's Android source (LiquidMorph.kt, Press.kt,
+  Motion.kt), and preview/assets/04-pdf-viewer.png is a screenshot of the Artefact app.
+  Artefact is licensed MIT OR Apache-2.0.
