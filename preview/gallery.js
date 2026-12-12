@@ -115,13 +115,19 @@ function controlsPane(stage, g, api) {
       h('div', { class: 'sliderrow' }, h('span', { class: 'label' }, 'Light'), bri.el)),
   ] });
   const inCard = (...kids) => GlassCard(stage, { group: g, children: kids }).el;
+  const choice = (ctl, text) => h('div', { class: 'choice' }, ctl.el, h('span', { class: 'label' }, text));
+  const titled = (title, ...kids) => inCard(h('p', { class: 'card-title' }, title), ...kids);
+  // fewer, clearer cards: pairs side by side share a height (Bento), so nothing ends ragged
   return [h('h1', { class: 'headline' }, 'Controls'),
     grp('GlassToggle and GlassSlider', card.el),
     grp('GlassSegmented', seg.el),
-    grp('GlassRadio and GlassTick', inCard(h('div', { class: 'row' }, ...radios.map((r) => r.el), h('span', { class: 'spacer' }), ...ticks.map((t) => t.el)))),
-    grp('GlassStepper and GlassProgress', inCard(h('div', { class: 'stack' }, h('div', { class: 'lbl-row' }, h('span', { class: 'body-strong' }, 'Copies'), stepper.el), prog.el))),
-    grp('GlassTextField', inCard(h('div', { class: 'stack' }, field.el, bad.el))),
-    grp('GlassLoader', row(loader.el))];
+    grp('GlassRadio and GlassTick', Bento(
+      titled('Pick one', h('div', { class: 'choices' }, ...radios.map((r, i) => choice(r, ['One', 'Two', 'Three'][i])))),
+      titled('Pick many', h('div', { class: 'choices' }, ...ticks.map((t, i) => choice(t, ['Milk', 'Bread', 'Eggs'][i])))))),
+    grp('GlassStepper, GlassProgress and GlassLoader', Bento(
+      titled('Copies', h('div', { class: 'stepper-box' }, stepper.el), prog.el),
+      titled('Loading', h('div', { class: 'loader-box' }, loader.el)))),
+    grp('GlassTextField', inCard(h('div', { class: 'stack' }, field.el, bad.el)))];
 }
 
 function overlaysPane(stage, g, api) {
@@ -275,6 +281,12 @@ async function boot() {
       search: { label: 'Search', placeholder: 'Search', onOpen: () => say('dock-search:open'), onInput: (v) => v && say('dock-search:' + v) },
     });
   phone.append(h('div', { id: 'dock' }, dock.el));
+  // a pane's content (its glass and words, z -1 up to the dock's 20) stops short of the dock: it scrolls out of sight
+  // above it, where the page's own text fades out (gallery.css), instead of under it
+  stage.setClip(-1, 20, () => {
+    const r = stage.rect(phone), dockTop = stage.rect($('dock')).y;
+    return { x: r.x, y: r.y, w: r.w, h: Math.max(0, dockTop - 14 * stage.u - r.y) };
+  });
 
   // a wall whose photograph is not here (they are the owner's, kept out of the repository) is not offered
   for (const o of [...$('bg').options]) if (!stage.images[o.value]) o.remove();

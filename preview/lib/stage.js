@@ -38,6 +38,13 @@ const same = (a, b) => {
 };
 // Text and icons belong to a glass layer and are drawn right after it (and before whatever comes next), in document order.
 const zOf = (l) => (l.owner ? l.owner.z : l.z);
+/** The scrim's z: what is under it does not change while an overlay is open (the page is inert). */
+const BASE_Z = 100;
+/** a ∩ k, or an empty box at k's corner (drawn nowhere) */
+const cut = (a, k) => {
+  const x0 = Math.max(a.x, k.x), y0 = Math.max(a.y, k.y), x1 = Math.min(a.x + a.w, k.x + k.w), y1 = Math.min(a.y + a.h, k.y + k.h);
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: k.x, y: k.y, w: 0, h: 0 };
+};
 const ordOf = (l) => (l.owner ? l.owner.order + 0.5 + l.sub : l.order);
 const sameList = (a, b) => {
   if (a.length !== b.length) return false;
@@ -258,9 +265,22 @@ export class GlassStage {
     } finally { this.inFrame = false; }
   }
 
+  /**
+   * Keeps the layers with from <= z < to inside rect() (device px; null for no clip): a scrolling pane's content stops
+   * short of the dock above it, glass and words alike, instead of sliding under it.
+   */
+  setClip(from, to, rect) { this.clip = rect ? { from, to, rect } : null; this.forceFull = true; this.wake(); }
+
   render() {
     const r = this.renderer, st = this.stats;
     const t0 = this.perf ? performance.now() : 0;
+    let clipR = null;
+    if (this.clip) {
+      const k = this.clip.rect();
+      clipR = k ? { x: Math.max(0, Math.floor(k.x)), y: Math.max(0, Math.floor(k.y)), w: Math.ceil(k.w), h: Math.ceil(k.h) } : null;
+      const key = clipR ? `${clipR.x},${clipR.y},${clipR.w},${clipR.h}` : '';
+      if (key !== this.clipKey) { this.clipKey = key; this.forceFull = true; } // a new clip: what was drawn outside it is stale
+    }
     const ls = this.layers.filter((l) => l.visible()).sort((a, b) => zOf(a) - zOf(b) || ordOf(a) - ordOf(b));
 
     // 1. every layer says what it wants drawn
@@ -270,33 +290,55 @@ export class GlassStage {
       perLayer.set(l, list);
       rec.list = list;
       l.draw(rec, this);
+      const z = zOf(l), clip = clipR && z >= this.clip.from && z < this.clip.to ? clipR : null;
       list.forEach((c, k) => {
         const b = r.boundsOf(c.kind, c.spec);
-        c.draw = b.draw; c.reach = b.reach; c.i = all.length; c.key = `${l.order}:${k}`; c.changed = false; c.cacheOk = false; c.store = false;
+        if (clip) { c.clip = clip; b.draw = cut(b.draw, clip); }
+        c.draw = b.draw; c.reach = b.reach; c.i = all.length; c.key = `${l.order}:${k}`; c.changed = false; c.cacheOk = false; c.store = false; c.z = zOf(l);
         all.push(c);
       });
     }
 
-    // 2. what has to be redrawn
-    const plan = this.forceFull || !this.partial ? { full: true } : this.#plan(perLayer, all);
+    // 2. what has to be redrawn. An overlay coming or going changes only its scrim and itself: if nothing under the
+    // scrim changed, the frame starts from the page as it was kept under it (saveBase) and draws only what is above
+    const above = all.some((c) => c.z >= BASE_Z);
+    let fast = false;
+    if (above && this.baseOk && this.partial && !this.forceFull) {
+      fast = true;
+      for (const [l, cur] of perLayer) if (zOf(l) < BASE_Z) { const old = this.prev.get(l); if (!old || !sameList(old, cur)) { fast = false; break; } }
+      if (fast) for (const l of this.prev.keys()) if (zOf(l) < BASE_Z && !perLayer.has(l)) { fast = false; break; }
+    }
+    const plan = fast ? this.#planAbove(perLayer) : this.forceFull || !this.partial ? { full: true } : this.#plan(perLayer, all);
     this.prev = perLayer;
     this.forceFull = false;
     if (this.perf) st.js = (st.js ?? 0) + (performance.now() - t0); // the JavaScript share: recording and planning
     if (!plan) { st.skipped++; return; }
 
     // 3. draw it
-    const D = plan.full ? null : plan.D;
-    r.begin(D);
-    for (const c of all) if (!D || hits(c.draw, D)) r.exec(c);
+    const D = plan.full || plan.base ? null : plan.D;
+    if (plan.base) {
+      r.begin(null, true);
+      for (const c of all) if (c.z >= BASE_Z) r.exec(c);
+    } else {
+      r.begin(D);
+      let saved = false;
+      for (const c of all) {
+        // the moment the frame passes under the scrim, keep it (where it was redrawn: the rest of the kept copy is
+        // still right, since nothing under the scrim changed there)
+        if (!saved && c.z >= BASE_Z) { saved = true; r.saveBase(D); }
+        if (!D || hits(c.draw, D)) r.exec(c);
+      }
+      this.baseOk = saved && (!D || this.baseOk);
+    }
     r.end();
-    st.frames++; D ? st.partial++ : st.full++;
+    st.frames++; plan.base ? (st.fromBase = (st.fromBase ?? 0) + 1) : D ? st.partial++ : st.full++;
     st.area += D ? (D.w * D.h) / (r.W * r.H) : 1;
     st.hits += r.stats.hits;
     if (this.perf) { r.finish(); st.ms += performance.now() - t0; }
     this.canvas.dataset.frames = String((Number(this.canvas.dataset.frames) || 0) + 1);
 
     // 4. (tests) the same frame drawn in full, with no kept backdrops, must match what was just drawn in part
-    if (D && this.verify) {
+    if ((D || plan.base) && this.verify) {
       const a = r.readFrame();
       for (const c of all) { c.cacheOk = false; c.store = false; }
       r.begin(null);
@@ -307,6 +349,15 @@ export class GlassStage {
       for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > 0) { bad++; if (d > worst) { worst = d; at = i; } } }
       if (bad) { st.mismatches++; st.worst = Math.max(st.worst, worst); st.lastBad = { px: bad, worst, x: (at >> 2) % r.W, y: Math.floor((at >> 2) / r.W), D }; }
     }
+  }
+
+  /** Under the scrim nothing changed: null if nothing above it did either, else a frame drawn from the kept page. */
+  #planAbove(perLayer) {
+    let changed = false;
+    for (const [l, cur] of perLayer) if (zOf(l) >= BASE_Z) { const old = this.prev.get(l); if (!old || !sameList(old, cur)) { changed = true; break; } }
+    if (!changed) for (const l of this.prev.keys()) if (zOf(l) >= BASE_Z && !perLayer.has(l)) { changed = true; break; }
+    this.prev = perLayer;
+    return changed ? { base: true } : null;
   }
 
   /**

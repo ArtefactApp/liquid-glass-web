@@ -88,7 +88,7 @@ export class FrameRenderer {
 
   resize(W, H) {
     const gl = this.gl;
-    if (this.frameTex) { gl.deleteTexture(this.frameTex); gl.deleteFramebuffer(this.frameFbo); gl.deleteTexture(this.sceneTex); }
+    if (this.frameTex) { gl.deleteTexture(this.frameTex); gl.deleteFramebuffer(this.frameFbo); gl.deleteTexture(this.sceneTex); gl.deleteTexture(this.baseTex); }
     for (const s of this.pool.values()) this.#free(s);
     this.pool.clear();
     this.clearCache();
@@ -97,6 +97,7 @@ export class FrameRenderer {
     this.frameTex = this.#tex(W, H);
     this.frameFbo = this.#fbo(this.frameTex);
     this.sceneTex = this.#tex(W, H);
+    this.baseTex = this.#tex(W, H); // the frame as it stood under an overlay's scrim (see saveBase)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -203,7 +204,7 @@ export class FrameRenderer {
    * Starts a frame from the scene. With a scissor ({x, y, w, h}, frame px) only that part is redrawn and the rest
    * of the frame keeps what it had.
    */
-  begin(scissor = null) {
+  begin(scissor = null, fromBase = false) {
     const gl = this.gl;
     this.stats = { passes: 0, grabs: 0, hits: 0 };
     this.scissor = scissor;
@@ -212,9 +213,20 @@ export class FrameRenderer {
     const pr = this.prog.blit;
     gl.useProgram(pr.p);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+    gl.bindTexture(gl.TEXTURE_2D, fromBase ? this.baseTex : this.sceneTex);
     this.#set(pr, 'uDim', [0, 0, 0, 0]);
-    this.#quad(pr, { x: 0, y: 0, w: this.W, h: this.H }, [this.W, this.H], true); // into the frame: row = window y
+    this.#quad(pr, { x: 0, y: 0, w: this.W, h: this.H }, [this.W, this.H], true); // into the frame: row = window y (the scene and the kept page alike)
+  }
+
+  /**
+   * Keeps the frame as it is now (everything under an overlay's scrim), in `region` or all of it, so a frame in which
+   * only the scrim and the overlays change can start from it (begin(null, true)) instead of drawing the page again.
+   */
+  saveBase(region = null) {
+    const gl = this.gl, R = region ?? { x: 0, y: 0, w: this.W, h: this.H };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameFbo);
+    gl.bindTexture(gl.TEXTURE_2D, this.baseTex);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, R.x, R.y, R.x, R.y, R.w, R.h);
   }
 
   /** Puts the finished frame on the canvas (only the redrawn part: the canvas keeps the rest). */
@@ -378,6 +390,18 @@ export class FrameRenderer {
 
   /** Runs a recorded command. */
   exec(c) {
+    // a clipped command (a pane's content, kept off the dock) draws only inside its clip, within the frame's scissor
+    const saved = this.scissor;
+    if (c.clip) {
+      const b = saved ?? { x: 0, y: 0, w: this.W, h: this.H }, k = c.clip;
+      const x0 = Math.max(b.x, k.x), y0 = Math.max(b.y, k.y), x1 = Math.min(b.x + b.w, k.x + k.w), y1 = Math.min(b.y + b.h, k.y + k.h);
+      if (x1 <= x0 || y1 <= y0) return;
+      this.scissor = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+    try { this.#exec(c); } finally { this.scissor = saved; }
+  }
+
+  #exec(c) {
     if (c.kind === 'glass') this.glass(c.spec, c.key ? { key: c.key, ok: c.cacheOk, store: c.store } : null);
     else if (c.kind === 'flat') this.flat(c.spec);
     else if (c.kind === 'shadow') this.shadow(c.spec);
