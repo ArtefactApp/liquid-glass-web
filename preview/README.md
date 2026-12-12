@@ -88,7 +88,13 @@ picture, words and chips together; nothing has to be assembled by hand. Overlays
 pop-up menu's); the tab bar and segmented control take `pill` (the resting grey), `lens` (the held lens's glass) and
 `smooth` (false for a bouncy lens).
 
-Pictures in the demo are public domain (the aurora) or the app's own.
+Pictures in the demo are public domain (the aurora) or the app's own; the player's gif and tune were made for it.
+`pnpm test:widgets` drives every one of them (ticks, chips, the player's clock and seeking, the gif, recording and
+playing back a voice note, a dialog's buttons, the search field).
+
+Walls: the strip's Wall list offers the photographs present. Your own go in `preview/assets/local/walls/`
+(`lake.jpg`, `misurina.jpg`, `coast.jpg`, `snow.jpg`; git-ignored, so pictures not cleared for publishing stay yours);
+without them the page falls back to the aurora.
 
 ## The wall behind the glass
 

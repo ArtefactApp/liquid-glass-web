@@ -74,9 +74,11 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 /**
  * GlassPlayerCard: the album art, the title and artist, the times, a scrubber you drag, and replay, previous,
  * play / pause, next and share. art: a picture's URL (a gif plays), svg markup, or any element (an icon, a video).
- * o: { art, title, artist, elapsed, total (seconds), playing, ink, radiusDp, onPlay, ... }
+ * src: the audio to play (without it the card keeps time itself over `total` seconds). Previous restarts the track
+ * (or calls onPrev near its start), next calls onNext, share opens the system's share sheet (or onShare).
+ * o: { art, src, title, artist, elapsed, total, playing, ink, radiusDp, onPlay, onPrev, onNext, onReplay, onShare, onSeek, onEnded }
  */
-export function GlassPlayerCard(stage, { art, title = 'Untitled', artist = '', elapsed = 22, total = 173, playing = true, ink = '#fff', radiusDp = 34, group = null, z = 5, onPlay, onPrev, onNext, onReplay, onShare, onSeek } = {}) {
+export function GlassPlayerCard(stage, { art, src = null, title = 'Untitled', artist = '', elapsed = 0, total = 173, playing = false, ink = '#fff', radiusDp = 34, group = null, z = 5, onPlay, onPrev, onNext, onReplay, onShare, onSeek, onEnded } = {}) {
   const surf = glassCard(stage, { className: 'gx-player', radiusDp, group, z, label: `${title}, ${artist}` });
   const B = surf.body;
   B.style.color = ink;
@@ -96,42 +98,85 @@ export function GlassPlayerCard(stage, { art, title = 'Untitled', artist = '', e
   const head = h('div', { class: 'gx-player-head' },
     slot,
     h('div', { class: 'gx-player-words' }, h('p', { class: 'gx-player-title' }, title), h('p', { class: 'gx-player-artist' }, artist)));
-  const t0 = h('span', {}, clock(elapsed)), t1 = h('span', {}, '-' + clock(total - elapsed));
+  // the time: an <audio> plays src (its own clock); without one, the card keeps time itself, so it still works as a
+  // player (wall-clock seconds, whatever the page's animation speed)
+  let dur = total, at = clamp(elapsed, 0, total);
+  const audio = src ? new Audio(src) : null;
+  if (audio) {
+    audio.preload = 'metadata';
+    audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration)) { dur = audio.duration; scrub.setAttribute('aria-valuemax', String(Math.round(dur))); draw(true); } });
+    audio.addEventListener('ended', () => finish());
+    audio.currentTime = at;
+  }
+  const t0 = h('span', {}, clock(at)), t1 = h('span', {}, '-' + clock(dur - at));
   const times = h('div', { class: 'gx-times' }, t0, t1);
   const track = shape('rgba(255,255,255,0.32)', 'gx-track'), fill = shape('#fff', 'gx-fill'), thumb = shape('#fff', 'gx-thumb');
-  const scrub = h('div', { class: 'gx-scrub', role: 'slider', tabindex: '0', 'aria-label': 'Position', 'aria-valuemin': '0', 'aria-valuemax': String(total) }, track, fill, thumb);
-  let pos = clamp(elapsed / total, 0, 1);
-  const draw = () => {
-    fill.style.width = `max(var(--th), ${(pos * 100).toFixed(3)}%)`;
-    thumb.style.left = `${(pos * 100).toFixed(3)}%`;
-    t0.textContent = clock(pos * total); t1.textContent = '-' + clock(total - pos * total);
-    scrub.setAttribute('aria-valuenow', String(Math.round(pos * total)));
-    stage.wake();
+  const scrub = h('div', { class: 'gx-scrub', role: 'slider', tabindex: '0', 'aria-label': 'Position', 'aria-valuemin': '0', 'aria-valuemax': String(Math.round(dur)) }, track, fill, thumb);
+  const last = {};
+  const draw = (force) => {
+    const f = dur > 0 ? clamp(at / dur, 0, 1) : 0, k = f.toFixed(4), sec = Math.floor(at);
+    if (force || k !== last.k) {
+      last.k = k;
+      fill.style.width = `max(var(--th), ${(f * 100).toFixed(3)}%)`;
+      thumb.style.left = `${(f * 100).toFixed(3)}%`;
+      stage.wake();
+    }
+    if (force || sec !== last.sec) {
+      last.sec = sec;
+      t0.textContent = clock(at); t1.textContent = '-' + clock(Math.max(0, dur - at));
+      scrub.setAttribute('aria-valuenow', String(sec)); scrub.setAttribute('aria-valuetext', `${clock(at)} of ${clock(dur)}`);
+    }
   };
-  draw();
-  const seek = (e) => { const r = scrub.getBoundingClientRect(); pos = clamp((e.clientX - r.left) / r.width, 0, 1); draw(); onSeek?.(pos * total); };
+  draw(true);
+  const seekTo = (t) => { at = clamp(t, 0, dur); if (audio) audio.currentTime = at; draw(); onSeek?.(at); };
+  const seek = (e) => { const r = scrub.getBoundingClientRect(); seekTo(((e.clientX - r.left) / r.width) * dur); };
   scrub.addEventListener('pointerdown', (e) => { scrub.setPointerCapture(e.pointerId); seek(e); });
   scrub.addEventListener('pointermove', (e) => { if (scrub.hasPointerCapture(e.pointerId)) seek(e); });
   scrub.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') pos = clamp(pos + 5 / total, 0, 1); else if (e.key === 'ArrowLeft') pos = clamp(pos - 5 / total, 0, 1); else return;
-    e.preventDefault(); draw();
+    if (e.key === 'ArrowRight') seekTo(at + 5); else if (e.key === 'ArrowLeft') seekTo(at - 5);
+    else if (e.key === 'Home') seekTo(0); else if (e.key === 'End') seekTo(dur); else return;
+    e.preventDefault();
+  });
+  let t = performance.now();
+  stage.addTicker(() => {
+    const now = performance.now(), dt = (now - t) / 1000; t = now;
+    if (!playing) return false;
+    if (audio) at = audio.currentTime; else { at += dt; if (at >= dur) { at = dur; finish(); } }
+    draw();
+    return playing;
   });
   const g = (name, size = 26) => glyph(GLYPHS[name], size);
   const pp = g(playing ? 'pause' : 'play', 30);
+  let ppBtn = null;
+  const setPlaying = (v) => {
+    playing = v;
+    pp.firstChild.innerHTML = playing ? GLYPHS.pause : GLYPHS.play;
+    ppBtn?.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    if (audio) { if (playing) audio.play().catch(() => setPlaying(false)); else audio.pause(); }
+    t = performance.now();
+    stage.ink?.touch?.(); stage.wake();
+    onPlay?.(playing);
+  };
+  function finish() { if (at >= dur - 0.05) at = dur; if (playing) setPlaying(false); draw(true); onEnded?.(); }
+  const replay = () => { seekTo(0); if (!playing) setPlaying(true); onReplay?.(); };
+  const prev = () => { if (at > 3 || !onPrev) seekTo(0); else onPrev(); };
+  const next = () => { if (onNext) onNext(); else { seekTo(dur); finish(); } };
+  const share = async () => {
+    if (onShare) return onShare();
+    try { if (navigator.share) await navigator.share({ title, text: artist ? `${title} — ${artist}` : title }); } catch { /* dismissed */ }
+  };
+  ppBtn = glyphButton(stage, pp, playing ? 'Pause' : 'Play', () => { if (!playing && at >= dur) seekTo(0); setPlaying(!playing); });
   const controls = h('div', { class: 'gx-controls' },
-    glyphButton(stage, g('replay'), 'Replay', () => { pos = 0; draw(); onReplay?.(); }),
-    h('div', { class: 'gx-transport' },
-      glyphButton(stage, g('prev', 28), 'Previous', () => { pos = 0; draw(); onPrev?.(); }),
-      glyphButton(stage, pp, playing ? 'Pause' : 'Play', (b) => {
-        playing = !playing;
-        pp.firstChild.innerHTML = playing ? GLYPHS.pause : GLYPHS.play;
-        b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-        stage.ink?.touch?.(); onPlay?.(playing);
-      }),
-      glyphButton(stage, g('next', 28), 'Next', () => { pos = 1; draw(); onNext?.(); })),
-    glyphButton(stage, g('share'), 'Share', () => onShare?.()));
+    glyphButton(stage, g('replay'), 'Replay', replay),
+    h('div', { class: 'gx-transport' }, glyphButton(stage, g('prev', 28), 'Previous', prev), ppBtn, glyphButton(stage, g('next', 28), 'Next', next)),
+    glyphButton(stage, g('share'), 'Share', share));
   B.append(head, times, scrub, controls);
-  return { el: surf.el, surface: surf, setArt, get playing() { return playing; }, get position() { return pos * total; } };
+  if (playing && audio) audio.play().catch(() => setPlaying(false));
+  return {
+    el: surf.el, surface: surf, setArt, audio,
+    play: () => setPlaying(true), pause: () => setPlaying(false), seek: seekTo,
+    get playing() { return playing; }, get position() { return at; }, get duration() { return dur; },
+  };
 }
 
 /**

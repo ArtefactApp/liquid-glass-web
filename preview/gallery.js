@@ -19,7 +19,7 @@ const pick = (key, allowed, fallback) => (allowed.includes(params.get(key)) ? pa
 const theme = pick('theme', ['light', 'dark'], 'light');
 const preset = pick('preset', ['default', 'frosted', 'crystal', 'lite'], 'crystal');
 const motionName = pick('motion', Object.keys(MOTION_STYLES), matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'bouncy');
-const bgName = pick('bg', ['bigsur', 'local', 'aurora', 'wall'], 'auto');
+const bgName = pick('bg', ['lake', 'misurina', 'coast', 'snow', 'bigsur', 'local', 'aurora', 'wall'], 'auto');
 const speed = Math.min(3, Math.max(0.25, parseFloat(params.get('speed')) || 1.3));
 const NAMES = ['buttons', 'surfaces', 'controls', 'overlays', 'widgets'];
 const startPane = pick('pane', NAMES, 'buttons');
@@ -165,7 +165,7 @@ function overlaysPane(stage, g, api) {
  * player), laid out as their designs compose them, then the app's own desk cards, in pairs that share a height.
  */
 function widgetsPane(stage, g, api) {
-  const PHOTO = 'assets/aurora.jpg', ART = 'assets/sky_thoughts.png';
+  const PHOTO = 'assets/aurora.jpg';
   const plan = ListCard(stage, {
     glass: true, title: 'NEW PLAN', group: g, maxItems: 3, onToggle: (it) => say('plan:' + it.text + ':' + it.done),
     items: [{ text: 'Buy food', done: true }, { text: 'Gym', done: false }, { text: 'Invest', done: false }],
@@ -184,7 +184,8 @@ function widgetsPane(stage, g, api) {
     src: PHOTO, position: '70% 40%', title: 'Highlights', subtitle: '25 May 2026', group: g, heightDp: 150,
     chips: [{ text: '+5', label: 'Five more photos', onClick: () => say('photos:more') }, { text: 'Photos', icon: 'photo-library', onClick: () => say('photos') }],
   });
-  const player = GlassPlayerCard(stage, { art: ART, title: 'Old Scratch Blues', artist: 'Jack White', group: g, onPlay: (v) => say('player:' + v) });
+  // the player: a gif for its art (it plays), and a real track (both made for this demo)
+  const player = GlassPlayerCard(stage, { art: 'assets/art-loop.gif', src: 'assets/demo-tune.wav', title: 'Glass Morning', artist: 'Artefact', total: 24, group: g, onPlay: (v) => say('player:' + v), onEnded: () => say('player:ended') });
 
   api.widgets = { plan, note, files, shop, thought, voice, highlights, player };
   plan.el.classList.add('span2');
@@ -275,8 +276,8 @@ async function boot() {
     });
   phone.append(h('div', { id: 'dock' }, dock.el));
 
-  if (!stage.images.local) $('bg').querySelector('option[value="local"]')?.remove(); // no picture of the owner's here
-  if (!stage.images.bigsur) $('bg').querySelector('option[value="bigsur"]')?.remove();
+  // a wall whose photograph is not here (they are the owner's, kept out of the repository) is not offered
+  for (const o of [...$('bg').options]) if (!['aurora', 'wall'].includes(o.value) && !stage.images[o.value]) o.remove();
   for (const [id, set, val] of [['preset', (v) => stage.setPreset(v), preset], ['bg', (v) => stage.setBackground(v), stage.wallName], ['theme', (v) => { stage.setTheme(v); if (stage.bg === 'auto') $('bg').value = stage.wallName; }, theme], ['motion', (v) => stage.setMotion(v), motionName]]) {
     const el = $(id);
     el.value = val;

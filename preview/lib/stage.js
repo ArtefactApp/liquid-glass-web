@@ -136,15 +136,18 @@ export class GlassStage {
   /** The wall's name once 'auto' is settled. */
   get wallName() {
     // auto: the owner's picture in the light theme, the night-sky photograph in the dark one (white ink needs a dark wall)
-    if (this.bg === 'auto') return this.images?.bigsur ? 'bigsur' : this.themeName === 'dark' || !this.images?.local ? 'aurora' : 'local';
-    if (this.bg === 'bigsur' && !this.images?.bigsur) return 'aurora';
-    return this.bg === 'local' && !this.images?.local ? 'aurora' : this.bg;
+    if (this.bg === 'auto') {
+      for (const n of ['lake', 'bigsur']) if (this.images?.[n]) return n;
+      return this.themeName === 'dark' || !this.images?.local ? 'aurora' : 'local';
+    }
+    if (this.bg === 'wall' || this.bg === 'aurora') return this.bg;
+    return this.images?.[this.bg] ? this.bg : 'aurora'; // a photo that is not here: the aurora, which always is
   }
 
   /** The photograph to paint the wall with, or null for the painted wall. */
   photo() {
     const name = this.wallName;
-    return name === 'wall' ? null : { img: name === 'local' ? this.images.local : name === 'bigsur' ? this.images.bigsur : this.images.aurora, name };
+    return name === 'wall' ? null : { img: this.images[name] ?? this.images.aurora, name: this.images[name] ? name : 'aurora' };
   }
 
   /** Redraws the wall (a theme, mood or window change). */
