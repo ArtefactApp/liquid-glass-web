@@ -189,9 +189,10 @@ export function GlassThoughtCard(stage, { lines = ['Thought', 'of the', 'day'], 
 
 /**
  * GlassVoiceCard: a voice note that listens. Its ovals move with the sound: while it plays (src: an audio URL, or what
- * was just recorded) or records (the mic button, record: true), each oval follows its own band of the live spectrum,
+ * was just recorded) or records (press and hold the card, record: true), each oval follows its own band of the live spectrum,
  * the low voice in the middle and the higher sounds outward, growing and shrinking with it; idle, they rest in a bell.
- * With nothing recorded and no src, play sounds a short hum so the ovals have something to follow.
+ * With nothing recorded and no src, play sounds a short hum so the ovals have something to follow. A tap on the card
+ * plays or pauses; pressing and holding it records until let go (R on a keyboard).
  */
 export function GlassVoiceCard(stage, { src = null, record = true, label = 'Voice note', count = 9, ink = '#fff', radiusDp = 30, heightDp = 92, group = null, z = 5, onPlay, onRecord } = {}) {
   const surf = glassCard(stage, { className: 'gx-voice', radiusDp, heightDp, group, z, label });
@@ -241,7 +242,7 @@ export function GlassVoiceCard(stage, { src = null, record = true, label = 'Voic
     return true;
   });
 
-  const setPlay = (on) => { mark.firstChild.innerHTML = on ? GLYPHS.pause : GLYPHS.play; b.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} ${label}`); stage.ink?.touch?.(); };
+  const setPlay = (on) => { mark.firstChild.innerHTML = on ? GLYPHS.pause : GLYPHS.play; surf.el.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} ${label}`); stage.ink?.touch?.(); };
   const stopAll = () => {
     if (audio) audio.pause();
     if (hum) { try { hum.stop(); } catch {} hum = null; }
@@ -277,27 +278,56 @@ export function GlassVoiceCard(stage, { src = null, record = true, label = 'Voic
     audio.currentTime = 0;
     audio.play().catch(stopAll);
   };
-  const mark = glyph(GLYPHS.play, 22);
-  const b = glyphButton(stage, mark, `Play ${label}`, () => (mode === 'playing' ? stopAll() : play()));
-  B.append(b, wave);
+  // one quiet control: a tap on the card plays or pauses; pressing and holding records until it is let go (as a
+  // voice message); the mark in the corner says which (play, pause, or a pulsing red dot while it listens)
+  const DOT = '<circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"/>'; // red: the mark's colour while it listens
+  const mark = glyph(GLYPHS.play, 22, 'gx-voice-mark');
+  B.append(mark, wave);
+  const card = surf.el;
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
+  card.setAttribute('aria-label', `Play ${label}`);
+  if (record) card.setAttribute('aria-description', 'Press and hold to record (R on a keyboard)');
+  let holdTimer = 0, held = false, wantRec = false, pulse = 0;
+  stage.addTicker((dt) => { if (mode !== 'recording') return false; pulse += dt; mark.style.opacity = (0.55 + 0.45 * Math.abs(Math.cos(pulse * 3))).toFixed(3); return true; });
+  const press = new Spring(1, 0.0005);
+  stage.addTicker((dt) => { const m = press.step(dt); B.style.scale = press.value === 1 ? '' : press.value.toFixed(4); return m; });
+  card.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    held = false;
+    press.animateTo(0.97, { damping: 1, stiffness: 1200, threshold: 0.0005 }); stage.wake();
+    if (record) holdTimer = setTimeout(() => { held = true; startRecording(); }, 380);
+  });
+  const release = (cancel) => {
+    clearTimeout(holdTimer);
+    press.animateTo(1, { damping: motion.damping(0.55), stiffness: motion.stiffness(480), threshold: 0.0005 }); stage.wake();
+    if (held) { held = false; wantRec = false; if (mode === 'recording') stopRecording(); return; }
+    if (!cancel) (mode === 'playing' ? stopAll() : play());
+  };
+  card.addEventListener('pointerup', () => release(false));
+  card.addEventListener('pointercancel', () => release(true));
+  card.addEventListener('pointerleave', () => { if (!held) { clearTimeout(holdTimer); press.animateTo(1, { damping: 1, stiffness: 600, threshold: 0.0005 }); stage.wake(); } });
+  card.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press records, it does not open a menu
+  card.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); mode === 'playing' ? stopAll() : play(); }
+    if (record && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); mode === 'recording' ? stopRecording() : startRecording(); }
+  });
 
   // the recorder
-  let mic = null;
-  const MIC = '<rect x="9" y="2.5" width="6" height="11.5" rx="3" stroke-width="1.9"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke-width="1.9"/>';
-  const STOP = '<rect x="6.5" y="6.5" width="11" height="11" rx="2.6" fill="currentColor" stroke="none"/>';
-  const micGlyph = glyph(MIC, 18);
   async function startRecording() {
     ensure();
     stopAll();
+    wantRec = true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (e) { onRecord?.({ error: e }); return; }
+    } catch (e) { wantRec = false; onRecord?.({ error: e }); return; }
+    if (!wantRec && held === false && mode !== 'idle') { stream.getTracks().forEach((t) => t.stop()); return; }
     const srcNode = ctx.createMediaStreamSource(stream);
     try { analyser.disconnect(); } catch {}
     srcNode.connect(analyser); // heard, not played back
     const chunks = [];
     rec = new MediaRecorder(stream);
-    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
     rec.onstop = () => {
       stream.getTracks().forEach((t) => t.stop()); srcNode.disconnect();
       if (chunks.length) { if (url && url.startsWith('blob:') && url !== src) URL.revokeObjectURL(url); url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })); }
@@ -305,25 +335,19 @@ export function GlassVoiceCard(stage, { src = null, record = true, label = 'Voic
     };
     rec.start();
     mode = 'recording';
-    micGlyph.firstChild.innerHTML = STOP; mic.el.setAttribute('aria-label', 'Stop recording');
-    mic.tintRgba = [1, 0.36, 0.31, 1]; // tomato while it listens
+    mark.firstChild.innerHTML = DOT; mark.style.color = '#FF5B4F'; card.setAttribute('aria-label', `Recording ${label}`);
     stage.ink?.touch?.(); stage.wake();
     onRecord?.({ recording: true });
+    if (!wantRec) stopRecording(); // let go while the microphone was still being asked for
   }
   function stopRecording() {
+    wantRec = false;
     if (rec && rec.state !== 'inactive') rec.stop();
     try { analyser.disconnect(); } catch {}
     mode = 'idle';
-    micGlyph.firstChild.innerHTML = MIC; mic.el.setAttribute('aria-label', 'Record');
-    mic.tintRgba = null;
+    mark.style.opacity = ''; mark.style.color = '';
+    mark.firstChild.innerHTML = GLYPHS.play; card.setAttribute('aria-label', `Play ${label}`);
     stage.ink?.touch?.(); stage.wake();
-  }
-  if (record) {
-    mic = GlassCircle(stage, { content: [micGlyph], sizeDp: 34, label: 'Record', group, z: z + 5, onClick: () => (mode === 'recording' ? stopRecording() : startRecording()) });
-    mic.layer.inkAdaptive = false;
-    mic.el.style.color = ink;
-    mic.el.classList.add('gx-mic');
-    B.append(mic.el);
   }
   return { el: surf.el, surface: surf, play, stop: () => (mode === 'recording' ? stopRecording() : stopAll()), record: startRecording, get mode() { return mode; }, get url() { return url; } };
 }
@@ -337,9 +361,9 @@ export function GlassPhotoCard(stage, { src, title = 'Highlights', subtitle = ''
   const B = surf.body;
   B.style.color = ink;
   const row = h('div', { class: 'gx-chips' }, ...chips.map((c) => {
-    const ic = c.icon ? mat(c.icon, 17) : null;
+    const ic = c.icon ? mat(c.icon, 15) : null;
     ic?.classList.add('gx-chip-icon');
-    const chip = GlassChip(stage, { content: [...(ic ? [ic] : []), h('span', { class: 'gx-chip-text' }, c.text)], heightDp: 36, paddingDp: 12, group, z: z + 5, label: c.label ?? c.text, onClick: () => c.onClick?.() });
+    const chip = GlassChip(stage, { content: [...(ic ? [ic] : []), h('span', { class: 'gx-chip-text' }, c.text)], heightDp: 34, paddingDp: 12, group, z: z + 5, label: c.label ?? c.text, onClick: () => c.onClick?.() }); // PhotoChip: 34 dp, 12 dp in
     chip.layer.inkAdaptive = false;
     chip.el.style.color = ink;
     return chip.el;

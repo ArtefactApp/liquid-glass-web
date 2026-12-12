@@ -341,11 +341,11 @@ html.ink-on input, html.ink-on input::placeholder { -webkit-text-fill-color: cur
 .gx-top { position: absolute; left: calc(18 * var(--dp)); top: calc(16 * var(--dp)); right: calc(16 * var(--dp)); }
 .gx-photo-title { font: 600 calc(17 * var(--dp)) / calc(22 * var(--dp)) Outfit, sans-serif; }
 .gx-photo-sub { font: 600 calc(12 * var(--dp)) / calc(16 * var(--dp)) Outfit, sans-serif; }
-.gx-chips { position: absolute; left: calc(10 * var(--dp)); right: calc(10 * var(--dp)); bottom: calc(10 * var(--dp)); display: flex; justify-content: flex-start; gap: calc(6 * var(--dp)); }
-.gx-chips > :first-child { margin-left: auto; } /* right-aligned, but too wide overflows to the right, where it is measured */
-.gx-chips.compact .gx-chip-icon { display: none; } /* too narrow for the icons: the words stay */
-.gx-chip-text { font: 300 calc(16 * var(--dp)) / calc(20 * var(--dp)) Outfit, sans-serif; white-space: nowrap; }
-.gx-chips .gc-in { display: flex; align-items: center; gap: calc(8 * var(--dp)); }
+.gx-chips { position: absolute; left: calc(12 * var(--dp)); right: calc(12 * var(--dp)); bottom: calc(12 * var(--dp)); display: flex; justify-content: flex-start; gap: calc(6 * var(--dp)); }
+.gx-chips > :first-child { margin-left: auto; } .gx-chips > :last-child { margin-right: auto; } /* centred as a group; too wide overflows to the right, where it is measured */
+.gx-chips.compact .gx-chip-icon { display: none !important; } /* too narrow for the icons: the words stay */
+.gx-chip-text { font: 400 calc(14 * var(--dp)) / calc(18 * var(--dp)) Outfit, sans-serif; white-space: nowrap; }
+.gx-chips .gc-in { display: flex; align-items: center; gap: calc(6 * var(--dp)); }
 
 /* the player's squircle holds anything: a picture (a gif plays), an icon, an svg, any element */
 .gx-art { position: relative; flex: none; width: calc(80 * var(--dp)); height: calc(80 * var(--dp)); border-radius: 28%; overflow: hidden; display: grid; place-items: center; }
@@ -355,4 +355,6 @@ html.ink-on input, html.ink-on input::placeholder { -webkit-text-fill-color: cur
 /* the voice card's ovals (lib/cards.js): each scales with its band of the sound */
 .gx-ovals { display: flex; align-items: center; justify-content: center; gap: calc(0.5 * var(--dp)); height: calc(52 * var(--dp)); margin: 0 auto; } /* the tallest about 0.55 of the card, as the design */
 .gx-oval { display: block; flex: none; width: calc(10 * var(--dp)); height: calc(50 * var(--dp)); transform-origin: center; }
-.gx-voice .gx-mic { position: absolute; right: calc(10 * var(--dp)); top: calc(10 * var(--dp)); }
+.gx-voice { cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.gx-voice .gx-voice-mark { position: absolute; left: calc(16 * var(--dp)); top: calc(14 * var(--dp)); }
+:root.kbd .gx-voice:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; border-radius: calc(30 * var(--dp)); }

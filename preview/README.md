@@ -77,7 +77,8 @@ The Widgets pane shows cards built from the same glass as the tab bar, chips and
 | `ListCard({ glass: true, colors })` | a checklist: dot-type title, glass pills that tick (a plan, a shopping list) |
 | `GlassPhotoNoteCard({ src, fade })` | a photo note: the picture fades into the glass (`fade: [from, to]`), nothing behind it |
 | `GlassPhotoCard({ src, chips })` | a photo filling the card, its title, glass chips over it |
-| `GlassFilesCard`, `GlassThoughtCard`, `GlassVoiceCard` | files with a glass button; a thought, softer line by line; a voice note that plays |
+| `GlassFilesCard`, `GlassThoughtCard` | files with a glass button; a thought, softer line by line |
+| `GlassVoiceCard({ src })` | a voice note whose ovals follow the live sound: tap to play or pause, press and hold to record (R on a keyboard) |
 | `GlassPlayerCard({ art, title, artist, total })` | a music player: art (a picture, a gif, svg markup or any element), a scrubber you drag, replay, previous, play/pause, next, share |
 | `ListCard`, `NoteCard`, `ThoughtCard`, `VoiceCard`, `RecentCard`, `StarredCard`, `CollectionCard` | the app's own desk cards, in its tones (`lib/widgets.js`) |
 | `Bento(...cards)`, `Stack(...cards)` | layouts that keep cards level: two columns sharing row heights; a column whose last card fills it |
