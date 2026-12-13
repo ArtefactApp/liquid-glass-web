@@ -3,9 +3,11 @@
 // it back), GlassTick and GlassRadio, a dialog's buttons, the tab bar's search, and the walls.
 // usage: node tests/widgets.test.mjs [chromium]   (the preview server must be running: pnpm preview)
 import { chromium } from 'playwright';
+import { existsSync } from 'node:fs';
 
 const base = process.env.URL ?? 'http://127.0.0.1:5173/demo/index.html';
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const b = await chromium.launch({ ...(existsSync(chrome) ? { executablePath: chrome } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ['microphone'] });
 const p = await ctx.newPage();
 const errs = []; p.on('pageerror', (e) => errs.push(String(e)));

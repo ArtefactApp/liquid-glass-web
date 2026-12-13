@@ -25,13 +25,12 @@ async function image(src) {
   return img;
 }
 
-export async function loadImages(base = 'assets/') {
+export async function loadImages(base = 'assets/', { localWalls = true } = {}) {
   const [sky_desk, sky_thoughts, sky_today, sheet, aurora, bigsur, ...walls] = await Promise.all([
     image(base + 'sky_desk.png'), image(base + 'sky_thoughts.png'), image(base + 'sky_today.png'), image(base + '04-pdf-viewer.png'),
     image(base + 'aurora.jpg'),
-    image(base + 'local/bigsur.jpg').catch(() => null), // Apple's Big Sur wallpaper, the owner's pick: git-ignored too
-    // the owner's walls (photographs whose licences are not for publishing): git-ignored, each may be absent
-    ...LOCAL_WALLS.map((n) => image(base + `local/walls/${n}.jpg`).catch(() => null)),
+    localWalls ? image(base + 'local/bigsur.jpg').catch(() => null) : Promise.resolve(null), // the docs site does not request private gallery assets
+    ...(localWalls ? LOCAL_WALLS.map((n) => image(base + `local/walls/${n}.jpg`).catch(() => null)) : LOCAL_WALLS.map(() => Promise.resolve(null))),
   ]);
   return { sky_desk, sky_thoughts, sky_today, sheet, aurora, bigsur, ...Object.fromEntries(LOCAL_WALLS.map((n, i) => [n, walls[i]])) };
 }

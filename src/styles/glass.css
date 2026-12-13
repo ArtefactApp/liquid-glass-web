@@ -152,7 +152,7 @@ html.ink-on input, html.ink-on input::placeholder { -webkit-text-fill-color: cur
 .tabs.segmented .tab-label { font-size: calc(14 * var(--dp)); }
 
 /* ---- Apple's iOS 26 tab bar and segmented control (components/tabbar.js), to measured points ---- */
-.tabbar-wrap { display: flex; align-items: center; gap: calc(12 * var(--dp)); width: 100%; }
+.tabbar-wrap { display: flex; align-items: center; gap: calc(12 * var(--dp)); width: 100%; max-width: calc(346 * var(--dp)); min-width: 0; box-sizing: border-box; }
 .tabbar { position: relative; flex: 1; min-width: 0; border-radius: 999px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif; --tab-ink: var(--ink); } /* the chips' ink: it adapts */
 .tabbar-row { position: absolute; inset: 0; display: flex; padding: 0 calc(14.5 * var(--dp)); }

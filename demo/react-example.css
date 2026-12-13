@@ -1,0 +1,10 @@
+html, body, #root { margin: 0; min-height: 100%; }
+body { font-family: Outfit, system-ui, sans-serif; background: #aabbdc; }
+.react-demo { position: relative; z-index: 1; width: min(420px, calc(100% - 32px)); margin: 24px auto; display: flex; flex-direction: column; gap: 14px; }
+.react-demo .gs-card { background: rgba(255,255,255,.10); }
+.react-demo .gs-body { display: flex; flex-direction: column; gap: 14px; }
+.react-demo .demo-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.react-demo .demo-tabs { position: relative; }
+.glass-provider-content { position: relative; z-index: 1; min-height: 100vh; }
+.glass-provider-overlays { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.glass-provider-overlays > * { pointer-events: auto; }

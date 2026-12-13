@@ -1,0 +1,24 @@
+import { chromium } from 'playwright';
+import { existsSync } from 'node:fs';
+
+const url = (process.env.URL ?? 'http://127.0.0.1:5173') + '/demo/react.html';
+const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const browser = await chromium.launch({ ...(existsSync(chrome) ? { executablePath: chrome } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+const errors = [];
+page.on('pageerror', (error) => errors.push(error.message));
+page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+await page.goto(url);
+await page.waitForSelector('.react-demo .gx-player');
+await page.waitForFunction(() => Number(document.querySelector('canvas')?.dataset.frames) > 0);
+const state = page.getByRole('switch', { name: 'Spatial audio' });
+await state.click();
+await page.waitForFunction(() => document.querySelector('[aria-label="Spatial audio"]')?.getAttribute('aria-checked') === 'false');
+await page.getByRole('tab', { name: 'Library' }).click();
+await page.waitForFunction(() => document.querySelector('.react-demo .caption')?.textContent.includes('Library'));
+const components = await page.locator('.react-demo .tabbar, .react-demo .toggle, .react-demo .slider, .react-demo .gs-card, .react-demo .gx-player').count();
+if (components < 5) errors.push(`Expected five React factory roots, found ${components}`);
+console.log(`${errors.length ? 'FAIL' : 'PASS'}  React page renders glass and React state updates (${components} component roots)`);
+if (errors.length) console.log(errors.slice(0, 4).join('\n'));
+await browser.close();
+process.exit(errors.length ? 1 : 0);

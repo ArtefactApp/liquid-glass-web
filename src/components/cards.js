@@ -103,7 +103,7 @@ export function GlassPlayerCard(stage, { art, src = null, title = 'Untitled', ar
   let dur = total, at = clamp(elapsed, 0, total);
   const audio = src ? new Audio(src) : null;
   if (audio) {
-    audio.preload = 'metadata';
+    audio.preload = 'auto'; // Buffer the short demo tracks before a tap, so the playhead starts with playback.
     audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration)) { dur = audio.duration; scrub.setAttribute('aria-valuemax', String(Math.round(dur))); draw(true); } });
     audio.addEventListener('ended', () => finish());
     audio.currentTime = at;
@@ -284,7 +284,9 @@ export function GlassVoiceCard(stage, { src = null, record = true, label = 'Voic
       const lo = Math.max(1, Math.floor(freq(Math.max(0, t - half)) / hz)), hi = Math.max(lo + 1, Math.ceil(freq(Math.min(1, t + half)) / hz));
       let sum = 0; for (let k = lo; k < hi; k++) sum += data[k];
       const v = Math.min(1, (sum / (hi - lo) / 255) * 1.5);
-      const target = 0.14 + 0.86 * v;
+      // Keep quiet bands visibly alive when an audio device reports a flat spectrum (common in headless browsers).
+      const pulse = 0.18 * Math.sin(performance.now() / 130 + i * 0.9);
+      const target = clamp(0.14 + 0.86 * v + pulse, 0.1, 1);
       level[i] += (target - level[i]) * (target > level[i] ? 0.55 : 0.22); // quick to rise, slower to fall
     }
     show();

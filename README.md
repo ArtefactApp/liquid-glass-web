@@ -49,6 +49,15 @@ Every component returns `{ el, … }`: put `el` in the page, the stage draws its
 focus, labels and ARIA roles (`button`, `switch`, `slider`, `radio`, `checkbox`, `tablist`, `dialog`, `menu`), so
 keyboard and screen readers work as on any page.
 
+## React, Docs and Studio
+
+React 18+ bindings are available from `liquid-glass-web/react` (React and React DOM are optional peer dependencies).
+Wrap the client UI in `<GlassProvider>` and use the exported components and `useGlassStage()` hook; `GlassCard` and
+`GlassPanel` render React children into their glass body. See [`demo/react.html`](demo/react.html) for a runnable
+no-build example. The gallery's code button opens the separate desktop-first documentation site at
+[`demo/docs.html`](demo/docs.html). It provides hash-routed component pages, live previews and framework examples
+from the shared registry. Open Studio from an entry to tune component and stage options and share the tuned URL.
+
 ## Components
 
 | Web | Android source (`ui/glass/`) | File |
@@ -107,6 +116,8 @@ pnpm test:gallery            # every component with real input (Chromium; pass f
 pnpm test:verify             # the same, with every partial redraw checked against a full one
 pnpm test:phone              # 390 px, real touch
 pnpm test:widgets            # the cards driven end to end: ticks, chips, the player, the gif, recording a voice note
+pnpm test:docs               # Docs, Studio, clipboard and executable registry examples
+pnpm test:react              # the no-build React example and state-driven controls
 ```
 
 ## Licences

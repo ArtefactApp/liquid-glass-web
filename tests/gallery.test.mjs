@@ -1,14 +1,15 @@
 // Drives every component of the gallery with real input and checks what happens.
 //   node tests/gallery.test.mjs <outDir> [browser: chromium | firefox | webkit]
 import { chromium, firefox, webkit } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, existsSync } from 'node:fs';
 
 const [outDir = 'shots-gallery', browserName = 'chromium'] = process.argv.slice(2);
 const base = process.env.URL ?? 'http://127.0.0.1:5173/demo/index.html';
 mkdirSync(outDir, { recursive: true });
 const engine = { chromium, firefox, webkit }[browserName];
 const args = browserName === 'chromium' ? ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [];
-const browser = await engine.launch({ args });
+const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const browser = await engine.launch({ ...(browserName === 'chromium' && existsSync(chrome) ? { executablePath: chrome } : {}), args });
 const page = await browser.newPage({ viewport: { width: 900, height: 820 }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));

@@ -10,6 +10,8 @@
     "test:verify": "node tests/gallery.test.mjs test-out/gallery chromium --verify",
     "test:phone": "node tests/phone.test.mjs test-out/phone",
     "test:widgets": "node tests/widgets.test.mjs",
+    "test:docs": "node tests/docs.test.mjs",
+    "test:react": "node tests/react.test.mjs",
     "shots": "node tools/shots.mjs test-out/shots"
   },
   "keywords": [],
@@ -29,6 +31,9 @@
   "private": true,
   "exports": {
     ".": "./src/index.js",
-    "./glass.css": "./src/styles/glass.css"
-  }
+    "./glass.css": "./src/styles/glass.css",
+    "./react": "./src/react/index.js"
+  },
+  "peerDependencies": { "react": ">=18", "react-dom": ">=18" },
+  "peerDependenciesMeta": { "react": { "optional": true }, "react-dom": { "optional": true } }
 }

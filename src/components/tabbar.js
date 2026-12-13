@@ -146,9 +146,8 @@ function barGlass(stage, r, box, alpha, xform, glow = 0, glowPos = [0, 0]) {
  */
 export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search = null, labels = false, pill = PILL, lens = null, smooth = true, heightDp = 62, z = 10, group = null, label = 'Tabs' }) {
   const tone = pillTone(pill);
-  // 0: tabs, 1: searching. The bar folds on a smooth spring (it never stalls at the circle), the field opens on the
-  // drip menu's bouncy one: it always fills the room the bar leaves and stretches past it by its bounce
-  const e = new Spring(0, 0.001), f = new Spring(0, 0.001);
+  // 0: tabs, 1: searching. One spring drives both pieces so the dock always stays inside its measured width.
+  const e = new Spring(0, 0.001);
   const shown = () => clamp(1 - e.value * 1.6, 0, 1); // the tabs fade out early as the bar folds
   const row = lensRow(stage, {
     items: tabs, selected, onSelect, heightDp, z, group, label, kind: 'tabbar', labels, lens, smooth, // icons only unless labels: true
@@ -205,8 +204,7 @@ export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search 
     if (!W || !H) return;
     const k = clamp(e.value, 0, 1);
     const barW = mix(W - H - gap, H, k);
-    const stretch = clamp(f.value - e.value, -0.25, 0.5) * H * 0.6; // the bounce: ahead of the bar, or lagging it
-    const fieldW = Math.max(H, W - gap - barW + stretch);
+    const fieldW = Math.max(H, W - gap - barW);
     const key = `${barW.toFixed(1)}|${fieldW.toFixed(1)}|${shown().toFixed(3)}`;
     if (key === last.key) return;
     last.key = key;
@@ -224,7 +222,7 @@ export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search 
     btn.firstChild.style.transform = `translate(${(tx / d).toFixed(2)}px, ${(ty / d).toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
     stage.wake();
   };
-  const offT = stage.addTicker((dt) => { const m = e.step(dt) | f.step(dt); layout(); return !!m; });
+  const offT = stage.addTicker((dt) => { const m = e.step(dt); layout(); return !!m; });
   stage.on((k) => { if (k === 'layout') { measure(); layout(); } });
 
   function open() {
@@ -235,7 +233,6 @@ export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search 
     input.tabIndex = 0; clear.tabIndex = 0;
     setMini();
     e.animateTo(1, { damping: 1, stiffness: motion.stiffness(260), threshold: 0.001 });
-    f.animateTo(1, springs.morphOpen());
     stage.wake();
     setTimeout(() => input.focus({ preventScroll: true }), 60);
     so.onOpen?.();
@@ -250,7 +247,6 @@ export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search 
     so.onInput?.('');
     input.blur();
     e.animateTo(0, { damping: 1, stiffness: motion.stiffness(260), threshold: 0.001 });
-    f.animateTo(0, springs.morphClose());
     stage.wake();
     so.onClose?.();
   }

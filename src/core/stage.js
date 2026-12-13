@@ -84,6 +84,7 @@ export class GlassStage {
     this.tickers = new Set();
     this.order = 0;
     this.raf = 0;
+    this.destroyed = false;
     this.last = 0;
     this.dpr = 1;
     this.S = 1; // css px per dp
@@ -110,12 +111,13 @@ export class GlassStage {
   get style() { return STYLES[this.presetName]; }
 
   async init() {
-    this.images = await loadImages();
+    this.images = await loadImages('assets/', { localWalls: this.opts.localWalls !== false });
     this.renderer = new FrameRenderer(this.canvas);
     this.ink = new InkManager(this);
     await document.fonts.ready;
     this.layout();
-    addEventListener('resize', () => { clearTimeout(this.rz); this.rz = setTimeout(() => this.layout(), 100); });
+    this.onResize = () => { clearTimeout(this.rz); this.rz = setTimeout(() => this.layout(), 100); };
+    addEventListener('resize', this.onResize);
     return this;
   }
 
@@ -240,7 +242,7 @@ export class GlassStage {
   }
 
   wake() {
-    if (this.raf || !this.renderer) return;
+    if (this.destroyed || this.raf || !this.renderer) return;
     // Time starts now only when waking from idle. Inside a frame the clock keeps running from that frame's own
     // timestamp: restamping it here would throw away the time the render took, and every animation on a slow
     // device would run in slow motion.
@@ -432,4 +434,18 @@ export class GlassStage {
 
   /** Renders now, outside the loop (tests, frozen frames). */
   renderNow() { this.forceFull = true; this.render(); }
+
+  /** Stop the canvas loop and global resize handler when a provider releases its stage. */
+  destroy() {
+    this.destroyed = true;
+    cancelAnimationFrame(this.raf);
+    clearTimeout(this.rz);
+    if (this.onResize) removeEventListener('resize', this.onResize);
+    this.raf = 0;
+    this.ink?.destroy?.();
+    this.tickers.clear();
+    this.listeners.clear();
+    this.layers.length = 0;
+    this.prev.clear();
+  }
 }

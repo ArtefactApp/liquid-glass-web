@@ -1,14 +1,15 @@
 // The gallery on a 390 px phone with real touch input.
 //   node tests/phone.test.mjs <outDir> [chromium|webkit]
 import { chromium, webkit } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, existsSync } from 'node:fs';
 
 const [out = 'shots-gphone', browserName = 'chromium'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const base = process.env.URL ?? 'http://127.0.0.1:5173/demo/index.html';
 const engine = { chromium, webkit }[browserName];
 const args = browserName === 'chromium' ? ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [];
-const browser = await engine.launch({ args });
+const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const browser = await engine.launch({ ...(browserName === 'chromium' && existsSync(chrome) ? { executablePath: chrome } : {}), args });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 await ctx.addInitScript(() => { window.__toastMs = 120000; });
 const page = await ctx.newPage();

@@ -57,11 +57,12 @@ export class InkManager {
     this.animating = false;
     this.epoch = 1; // bumped whenever the page's styles may have changed: items re-read theirs only then
     this.mo = new MutationObserver(() => { this.dirty = true; this.epoch++; stage.wake(); });
-    stage.on(() => { this.epoch++; }); // layout, theme, preset
+    this.removeStageListener = stage.on(() => { this.epoch++; }); // layout, theme, preset
     // a web font that arrives after a piece of text was drawn: draw it again in the real font
-    document.fonts?.addEventListener?.('loadingdone', () => { this.epoch++; for (const i of this.items) i.key = ''; stage.wake(); });
+    this.onFontLoadingDone = () => { this.epoch++; for (const i of this.items) i.key = ''; stage.wake(); };
+    document.fonts?.addEventListener?.('loadingdone', this.onFontLoadingDone);
     this.t0 = 0;
-    stage.addTicker(() => {
+    this.removeTicker = stage.addTicker(() => {
       this.opMemo.clear();
       if (this.dirty) { this.dirty = false; this.scan(); }
       const fading = this.animating; // an adaptive crossfade still running keeps frames coming
@@ -86,6 +87,23 @@ export class InkManager {
     this.mo.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
     this.dirty = true;
     this.stage.wake();
+  }
+
+  unwatch(root) {
+    this.roots = this.roots.filter((item) => item !== root);
+    this.mo.disconnect();
+    for (const item of this.roots) this.mo.observe(item, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    root?.classList.remove('ink-root');
+    this.scan();
+  }
+
+  destroy() {
+    this.mo.disconnect();
+    this.removeStageListener?.();
+    this.removeTicker?.();
+    document.fonts?.removeEventListener?.('loadingdone', this.onFontLoadingDone);
+    for (const item of this.items) item.destroy();
+    this.items.clear(); this.roots.length = 0;
   }
 
   get count() { return this.items.size; }

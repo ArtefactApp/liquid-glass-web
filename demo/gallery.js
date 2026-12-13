@@ -32,6 +32,35 @@ const grp = (title, ...kids) => h('div', { class: 'group' }, h('p', { class: 'ey
 
 // ---- panes ---------------------------------------------------------------------------------------
 function buttonsPane(stage, g, api) {
+  let pinned = false;
+  const pin = GlassChip(stage, { text: 'Tap to pin', group: g, fill: () => pinned ? [0.06, 0.42, 0.94, 0.56] : null, onClick: () => {
+    pinned = !pinned; pin.el.setAttribute('aria-pressed', String(pinned)); pin.layer.inkAdaptive = !pinned; say(pinned ? 'pin:on' : 'pin:off'); stage.ink.touch(); stage.wake();
+  } });
+  pin.el.setAttribute('aria-pressed', 'false');
+  pin.layer.inkAdaptive = true;
+
+  let holding = false;
+  const hold = GlassChip(stage, { text: 'Hold to light', group: g, fill: () => holding ? [0.08, 0.48, 0.98, 0.62] : null, onClick: () => say('hold:light') });
+  hold.el.setAttribute('aria-description', 'The blue tint appears while you hold this button.');
+  const setHolding = (value) => { holding = value; hold.el.setAttribute('aria-pressed', String(value)); hold.layer.inkAdaptive = !value; stage.ink.touch(); stage.wake(); };
+  hold.el.addEventListener('pointerdown', () => setHolding(true));
+  hold.el.addEventListener('pointerup', () => setHolding(false));
+  hold.el.addEventListener('pointercancel', () => setHolding(false));
+  hold.el.addEventListener('pointerleave', () => setHolding(false));
+  hold.el.addEventListener('blur', () => setHolding(false));
+
+  let count = 3;
+  const countLabel = h('span', { class: 'gc-label' }, `${count} saved`);
+  const setCount = (n) => { count = Math.max(0, n); countLabel.textContent = `${count} saved`; say(`saved:${count}`); stage.ink.touch(); stage.wake(); };
+  const counter = GlassPill(stage, { content: [countLabel], label: 'Add one saved item', group: g, onClick: () => setCount(count + 1) });
+
+  const filters = ['All', 'Recent', 'Starred'].map((name, index) => GlassChip(stage, {
+    text: name, group: g, fill: () => api.buttonFilter === index ? [0.07, 0.42, 0.92, 0.48] : null,
+    onClick: () => { api.buttonFilter = index; filters.forEach((item, k) => { item.el.setAttribute('aria-pressed', String(k === index)); item.layer.inkAdaptive = k !== index; }); say(`filter:${name.toLowerCase()}`); stage.ink.touch(); stage.wake(); },
+  }));
+  filters.forEach((item, index) => { item.el.setAttribute('aria-pressed', String(index === 0)); item.layer.inkAdaptive = index !== 0; });
+  api.buttonFilter = 0;
+
   return [
     h('h1', { class: 'headline' }, 'Buttons'),
     grp('GlassCircle', row(
@@ -54,6 +83,12 @@ function buttonsPane(stage, g, api) {
       GlassTextAction(stage, { text: 'Skip', group: g, onClick: () => say('skip') }).el,
       GlassTextAction(stage, { text: 'Continue', primary: true, group: g, onClick: () => say('continue') }).el,
       GlassTextAction(stage, { text: 'Disabled', enabled: false, group: g }).el)),
+    grp('Tap to toggle · hold to light', row(pin.el, hold.el)),
+    grp('Counter button', row(
+      GlassCircle(stage, { icon: 'minus', label: 'Remove saved item', group: g, onClick: () => setCount(count - 1) }).el,
+      counter.el,
+      GlassCircle(stage, { icon: 'plus', label: 'Add saved item', group: g, onClick: () => setCount(count + 1) }).el)),
+    grp('Selectable filters', row(...filters.map((item) => item.el))),
   ];
 }
 
@@ -86,8 +121,22 @@ function surfacesPane(stage, g) {
       GlassRow(stage, { label: 'Delete everything', icon: 'trash-2', destructive: true, onClick: () => say('delete-all') }),
     ],
   });
+  const feature = GlassCard(stage, { group: g, className: 'sample-card feature-surface', children: [
+    h('p', { class: 'body-strong' }, 'A calmer workspace'),
+    h('p', { class: 'body surface-copy' }, 'Group actions, summaries and content on one surface. The glass profile follows the controls above.'),
+    row(
+      GlassChip(stage, { text: 'Focus', group: g, fill: () => [0.16, 0.68, 0.58, 0.32], onClick: () => say('surface:focus') }).el,
+      GlassChip(stage, { text: 'Shared', group: g, onClick: () => say('surface:shared') }).el,
+    ),
+  ] });
+  const compactPanel = GlassPanel(stage, { group: g, children: [
+    GlassRow(stage, { label: 'Quiet hours', icon: 'moon', accent: 'Grape', value: 'Until 8:00', onClick: () => say('quiet-hours') }),
+    GlassRow(stage, { label: 'Cloud sync', icon: 'layers', accent: 'Sky', value: 'Up to date', onClick: () => say('cloud-sync') }),
+    GlassRow(stage, { label: 'Battery saver', icon: 'sun', accent: 'Mint', value: 'Off', onClick: () => say('battery-saver') }),
+  ] });
   return [h('h1', { class: 'headline' }, 'Surfaces'),
-    grp('GlassCard', card.el), grp('GlassBar', h('div', { class: 'row' }, bar.el)), grp('Panel of rows', panel.el)];
+    grp('GlassCard', card.el), grp('GlassBar', h('div', { class: 'row' }, bar.el)), grp('Panel of rows', panel.el),
+    grp('Feature surface', feature.el), grp('Compact settings', compactPanel.el)];
 }
 
 function controlsPane(stage, g, api) {
@@ -154,7 +203,7 @@ function overlaysPane(stage, g, api) {
   const openToast = () => GlassToast(stage, { text: 'Saved to Files', action: 'Undo', duration: window.__toastMs ?? 4000, onAction: () => say('toast:undo') });
   api.open = { dialog: openDialog, alert: openAlert, sheet: openSheet, toast: openToast };
   return [
-    h('div', { class: 'lbl-row' }, GlassBackButton(stage, { group: g }).el, h('h1', { class: 'title' }, 'Overlays'), more.el),
+    h('div', { class: 'lbl-row overlay-heading' }, GlassBackButton(stage, { group: g }).el, h('h1', { class: 'title' }, 'Overlays'), more.el),
     row(GlassPill(stage, { text: 'Dialog', group: g, onClick: openDialog }).el,
       GlassPill(stage, { text: 'Alert', group: g, onClick: openAlert }).el,
       GlassPill(stage, { text: 'Sheet', group: g, onClick: openSheet }).el,
@@ -163,10 +212,7 @@ function overlaysPane(stage, g, api) {
   ];
 }
 
-/**
- * Widgets: cards of liquid glass (a plan, a photo note, files, a shopping list, a thought, a voice note, highlights, a
- * player), laid out as their designs compose them, then the app's own desk cards, in pairs that share a height.
- */
+/** A card gallery laid out as the designs compose them, then the app's own desk cards in pairs that share a height. */
 function widgetsPane(stage, g, api) {
   const PHOTO = 'assets/aurora.jpg';
   const plan = ListCard(stage, {
@@ -189,7 +235,6 @@ function widgetsPane(stage, g, api) {
   });
   // the player: a gif for its art (it plays), and a real track (both made for this demo)
   const player = GlassPlayerCard(stage, { art: 'assets/art-loop.gif', src: 'assets/demo-tune.wav', title: 'Glass Morning', artist: 'Artefact', total: 24, group: g, onPlay: (v) => say('player:' + v), onEnded: () => say('player:ended') });
-
   api.widgets = { plan, note, files, shop, thought, voice, highlights, player };
   plan.el.classList.add('span2');
   return [
@@ -285,6 +330,10 @@ async function boot() {
     // it fades out over 36 dp, ending 6 dp above the dock, as the page's own text does (.pane's mask in gallery.css)
     return { x: r.x, y: r.y, w: r.w, h: Math.max(0, dockTop - 6 * stage.u - r.y), fade: 36 * stage.u };
   });
+
+  const devButton = GlassCircle(stage, { icon: 'code', label: 'Open Docs', sizeDp: 42, z: 30, onClick: () => { location.href = 'docs.html'; } });
+  devButton.el.classList.add('dev-button');
+  phone.append(devButton.el);
 
   // a wall whose photograph is not here (they are the owner's, kept out of the repository) is not offered
   for (const o of [...$('bg').options]) if (!stage.images[o.value]) o.remove();
