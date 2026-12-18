@@ -1,0 +1,43 @@
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; let a running deploy finish rather than cancel it half way.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Publish only what the site loads: the landing redirect, the gallery and docs (demo/) and the
+      # library they import (src/). Tests, tools and the lockfile stay out. The git-ignored
+      # demo/assets/local/ pictures are not in a checkout, so they are never published.
+      - name: Stage the site
+        run: |
+          mkdir _site
+          cp -r index.html demo src LICENSE-MIT LICENSE-APACHE NOTICE _site/
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
