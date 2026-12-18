@@ -16,7 +16,7 @@ const pick = (key, allowed, fallback) => (allowed.includes(params.get(key)) ? pa
 const theme = pick('theme', ['light', 'dark'], 'light');
 const preset = pick('preset', ['default', 'frosted', 'crystal', 'lite'], 'crystal');
 const motionName = pick('motion', Object.keys(MOTION_STYLES), matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'bouncy');
-const bgName = pick('bg', ['lake', 'misurina', 'coast', 'snow', 'bigsur'], 'auto');
+const bgName = pick('bg', ['lake', 'misurina', 'coast', 'snow', 'bigsur', 'aurora', 'wall'], 'auto');
 const speed = Math.min(3, Math.max(0.25, parseFloat(params.get('speed')) || 1.3));
 const NAMES = ['buttons', 'surfaces', 'controls', 'overlays', 'widgets'];
 const startPane = pick('pane', NAMES, 'buttons');
@@ -335,9 +335,9 @@ async function boot() {
   devButton.el.classList.add('dev-button');
   phone.append(devButton.el);
 
-  // a wall whose photograph is not here (they are the owner's, kept out of the repository) is not offered
-  for (const o of [...$('bg').options]) if (!stage.images[o.value]) o.remove();
-  if (!$('bg').options.length) $('bg').closest('label').hidden = true; // none of them here: the page shows the aurora, nothing to choose
+  // a wall whose photograph is not here (they are the owner's, kept out of the repository) is not offered; the painted
+  // wall is drawn, not loaded, and the aurora is public domain, so every copy of the page can choose between those two
+  for (const o of [...$('bg').options]) if (o.value !== 'wall' && !stage.images[o.value]) o.remove();
   for (const [id, set, val] of [['preset', (v) => stage.setPreset(v), preset], ['bg', (v) => stage.setBackground(v), stage.wallName], ['theme', (v) => { stage.setTheme(v); if (stage.bg === 'auto') $('bg').value = stage.wallName; }, theme], ['motion', (v) => stage.setMotion(v), motionName]]) {
     const el = $(id);
     el.value = val;

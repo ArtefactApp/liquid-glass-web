@@ -356,8 +356,6 @@ document.addEventListener('keydown', (event) => {
 });
 app.querySelector('.search-pop')?.addEventListener('click', (event) => { if (event.target.classList.contains('search-pop')) event.currentTarget.classList.remove('open'); });
 app.addEventListener('click', (event) => { if (event.target.closest('.slash-key')) { app.querySelector('.nav-filter input').focus(); } });
-window.addEventListener('hashchange', route);
-
 renderChrome();
 stage = new LG.GlassStage(canvas, { theme:'dark', preset:'crystal', motion:'calm', speed:1.3, bg:'wall', localWalls:false, paint(target, width, height) { target.width = width; target.height = height; const ctx = target.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0,0,width,height); } });
 await stage.init();
@@ -380,4 +378,7 @@ for (const wall of [
 }
 if (!availableWalls.some((wall) => wall.id === activeWall)) activeWall = 'aurora';
 window.__docs = { stage, registry, get route() { return currentRoute; }, get entry() { return currentEntry; }, mountPreview, cleanMount, get mountedCount() { return mounted.size; } };
+// only now: a hash change while the stage was still starting called route() with no stage (route() below reads the
+// current hash anyway, so a change made during start-up is not lost)
+window.addEventListener('hashchange', route);
 route();

@@ -206,7 +206,10 @@ export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search 
     const barW = mix(W - H - gap, H, k);
     const fieldW = Math.max(H, W - gap - barW);
     const key = `${barW.toFixed(1)}|${fieldW.toFixed(1)}|${shown().toFixed(3)}`;
-    if (key === last.key) return;
+    // the ink clip is in viewport pixels, so it follows the button wherever the page has scrolled to, even when
+    // the sizes below are unchanged (a stale clip hid the search icon after the docs page scrolled)
+    const follow = () => { const b = stage.rect(sEl); sEl.__inkClip = { x: b.x, y: b.y, w: b.w, h: b.h, r: b.h / 2 }; };
+    if (key === last.key) { follow(); return; }
     last.key = key;
     row.el.style.width = `${barW}px`;
     sEl.style.width = `${fieldW}px`;
@@ -215,8 +218,8 @@ export function GlassTabBar(stage, { tabs, selected = 0, onSelect, tint, search 
     row.base.style.opacity = sh; // the tinted copy's opacity is the row's (it multiplies this in)
     mini.style.opacity = clamp(e.value * 1.6 - 0.6, 0, 1).toFixed(3);
     sEl.style.setProperty('--e', ex);
-    const d = stage.dpr, b = stage.rect(sEl);
-    sEl.__inkClip = { x: b.x, y: b.y, w: b.w, h: b.h, r: b.h / 2 };
+    const d = stage.dpr;
+    follow();
     // the glyph follows the button's press while it is a circle
     const [sx, sy, tx, ty] = opened || e.value > 0.02 ? [1, 1, 0, 0] : press.transform();
     btn.firstChild.style.transform = `translate(${(tx / d).toFixed(2)}px, ${(ty / d).toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;

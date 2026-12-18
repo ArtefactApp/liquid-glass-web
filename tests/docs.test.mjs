@@ -174,6 +174,21 @@ await page.waitForSelector('.inspector');
 await page.waitForFunction(() => document.querySelector('.studio-preview .preview-mount')?.dataset.mounted === '1');
 await page.waitForTimeout(200);
 await page.screenshot({ path: 'test-out/docs/studio-390.png', fullPage: false });
+// The tab bar's search icon is drawn inside an ink clip kept in viewport pixels: it must follow the button when the page
+// scrolls, or the icon is clipped away (it vanished on the live docs once the preview had been scrolled).
+await page.goto(`${docsUrl}#/navigation/glasstabbar`);
+await page.waitForFunction(() => document.querySelector('.preview-mount')?.dataset.mounted === '1');
+const clipFollows = () => page.evaluate(() => {
+  const el = document.querySelector('.preview-mount .tabbar-search'), k = el?.__inkClip, b = el?.getBoundingClientRect(), d = devicePixelRatio;
+  return Boolean(k && b && Math.abs(k.x - b.left * d) < 1.5 && Math.abs(k.y - b.top * d) < 1.5);
+});
+await page.evaluate(() => document.querySelector('.preview-mount').scrollIntoView({ block: 'center' }));
+await page.waitForTimeout(700);
+check(await clipFollows(), 'Tab bar search icon clip is in place once the preview is scrolled into view');
+await page.evaluate(() => window.scrollBy(0, 140));
+await page.waitForTimeout(700);
+check(await clipFollows(), 'Tab bar search icon clip follows the button when the page scrolls again');
+
 check(errors.length === 0, 'No page errors during docs and Studio interactions', errors.slice(0, 4).join('; '));
 
 await browser.close();
