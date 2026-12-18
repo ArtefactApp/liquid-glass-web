@@ -1,0 +1,68 @@
+name: Bug report
+description: Report a reproducible problem in the glass components, the gallery or the docs.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve liquid glass for the web. Please remove personal data and access tokens from screenshots or logs.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - The hosted gallery (artefactapp.github.io/liquid-glass-web)
+        - The docs site
+        - The React example
+        - My own page using the library
+        - Running locally (pnpm preview)
+    validations:
+      required: true
+  - type: input
+    id: component
+    attributes:
+      label: Component or area
+      description: For example GlassTabBar, GlassSheet, the stage, the docs search.
+      placeholder: "GlassTabBar"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: "Chrome 143, Firefox 146, Safari 26"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and device
+      description: Include the GPU if you know it. Glass bugs are often GPU or driver specific.
+      placeholder: "Windows 11, NVIDIA RTX 4060 / iPhone 16, iOS 26"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open … 2. Tap … 3. …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, recordings or console output
+      description: Optional. Console errors and the browser's `about:gpu` (or `chrome://gpu`) summary help a lot for rendering bugs.

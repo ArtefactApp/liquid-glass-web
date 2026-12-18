@@ -5,6 +5,8 @@ glass (refraction, chromatic fringe, rim light, press swell and jiggle, Compose'
 same maths, so it looks the same in every browser. Text and icons are drawn into the glass scene too, so glass over
 them bends them.
 
+**[Live demo: the component gallery](https://artefactapp.github.io/liquid-glass-web/)** · [Docs](https://artefactapp.github.io/liquid-glass-web/demo/docs.html) · [React example](https://artefactapp.github.io/liquid-glass-web/demo/react.html)
+
 ```
 pnpm install
 pnpm preview          # http://127.0.0.1:5173/  → the gallery (localhost only; Ctrl+C to stop)

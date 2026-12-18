@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Try the live gallery
+    url: https://artefactapp.github.io/liquid-glass-web/
+    about: Check whether the problem also happens in the hosted gallery before filing a bug.
+  - name: Report a security vulnerability privately
+    url: https://github.com/ArtefactApp/liquid-glass-web/security/advisories/new
+    about: Use GitHub's private vulnerability reporting form. Do not post security details publicly.
